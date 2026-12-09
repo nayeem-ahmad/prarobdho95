@@ -1,0 +1,1167 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../models/post.dart';
+import '../services/post_service.dart';
+import '../services/firebase_service.dart';
+import 'comments_screen.dart';
+import 'edit_post_screen.dart';
+import 'user_detail_screen.dart';
+
+class UpdatesScreen extends StatefulWidget {
+  const UpdatesScreen({super.key});
+
+  @override
+  State<UpdatesScreen> createState() => _UpdatesScreenState();
+}
+
+class _UpdatesScreenState extends State<UpdatesScreen> {
+  final _currentUser = FirebaseService.currentUser;
+  final _scrollController = ScrollController();
+  
+  final List<Post> _posts = [];
+  bool _isLoading = false;
+  bool _hasMore = true;
+  bool _isInitialLoad = true;
+  String? _lastPostId;
+  
+  static const int _pageSize = 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitialPosts();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _loadMorePosts();
+    }
+  }
+
+  Future<void> _loadInitialPosts() async {
+    if (_isLoading) return;
+    
+    setState(() {
+      _isLoading = true;
+      _isInitialLoad = true;
+    });
+
+    try {
+      final posts = await PostService.getPaginatedPosts(limit: _pageSize);
+      
+      if (mounted) {
+        setState(() {
+          _posts.clear();
+          _posts.addAll(posts);
+          _hasMore = posts.length >= _pageSize;
+          _lastPostId = posts.isNotEmpty ? posts.last.id : null;
+          _isLoading = false;
+          _isInitialLoad = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isInitialLoad = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading posts: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _loadMorePosts() async {
+    if (_isLoading || !_hasMore || _lastPostId == null) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final lastDoc = await PostService.getPostDocument(_lastPostId!);
+      if (lastDoc == null) {
+        setState(() {
+          _isLoading = false;
+          _hasMore = false;
+        });
+        return;
+      }
+
+      final posts = await PostService.getPaginatedPosts(
+        limit: _pageSize,
+        lastDocument: lastDoc,
+      );
+
+      if (mounted) {
+        setState(() {
+          _posts.addAll(posts);
+          _hasMore = posts.length >= _pageSize;
+          _lastPostId = posts.isNotEmpty ? posts.last.id : _lastPostId;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _refreshPosts() async {
+    _lastPostId = null;
+    _hasMore = true;
+    await _loadInitialPosts();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isInitialLoad) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_posts.isEmpty) {
+      return Scaffold(
+        body: RefreshIndicator(
+          onRefresh: _refreshPosts,
+          child: ListView(
+            children: [
+              SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.article_outlined, size: 80, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No updates yet',
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: Colors.grey[600],
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Be the first to share an update!',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey[500],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _refreshPosts,
+        child: _buildPostsView(context),
+      ),
+    );
+  }
+
+  Widget _buildPostsView(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isDesktop = kIsWeb && screenWidth >= 900;
+
+    if (isDesktop) {
+      // Desktop: 3-column grid
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final crossAxisCount = screenWidth >= 1200 ? 3 : (screenWidth >= 900 ? 2 : 1);
+          return GridView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(16),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.75, // Adjust based on content
+            ),
+            itemCount: _posts.length + (_hasMore ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index >= _posts.length) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final post = _posts[index];
+              return _DesktopPostCard(
+                post: post,
+                currentUserUid: _currentUser?.uid ?? '',
+                onLike: () => _handleLike(post),
+                onComment: () => _handleComment(post),
+                onEdit: () => _handleEdit(post),
+                onDelete: () => _handleDelete(post),
+              );
+            },
+          );
+        },
+      );
+    }
+
+    // Mobile: single column list
+    return ListView.builder(
+      controller: _scrollController,
+      padding: EdgeInsets.zero,
+      itemCount: _posts.length + (_hasMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index >= _posts.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16.0),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final post = _posts[index];
+        return _PostCard(
+          post: post,
+          currentUserUid: _currentUser?.uid ?? '',
+          onLike: () => _handleLike(post),
+          onComment: () => _handleComment(post),
+          onEdit: () => _handleEdit(post),
+          onDelete: () => _handleDelete(post),
+        );
+      },
+    );
+  }
+
+  Future<void> _handleLike(Post post) async {
+    if (_currentUser == null) return;
+
+    try {
+      await PostService.toggleLike(
+        postId: post.id,
+        userUid: _currentUser.uid,
+        userName: _currentUser.displayName ?? 'User',
+        postAuthorUid: post.authorUid,
+        postAuthorName: post.authorName,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleComment(Post post) async {
+    if (_currentUser == null) return;
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CommentsScreen(post: post),
+      ),
+    );
+
+    // Refresh if needed
+    if (result == true && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _handleEdit(Post post) async {
+    if (_currentUser == null) return;
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditPostScreen(post: post),
+      ),
+    );
+
+    // Refresh if edit was successful
+    if (result == true && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _handleDelete(Post post) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Post'),
+        content: const Text('Are you sure you want to delete this post?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await PostService.deletePost(post.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Post deleted')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: ${e.toString()}')),
+          );
+        }
+      }
+    }
+  }
+}
+
+class _PostCard extends StatefulWidget {
+  final Post post;
+  final String currentUserUid;
+  final VoidCallback onLike;
+  final VoidCallback onComment;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _PostCard({
+    required this.post,
+    required this.currentUserUid,
+    required this.onLike,
+    required this.onComment,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  bool _isTextExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLiked = widget.post.isLikedBy(widget.currentUserUid);
+    final isOwnPost = widget.post.authorUid == widget.currentUserUid;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.grey[300]!,
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: Author info and time
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundImage: widget.post.authorPhotoUrl != null
+                      ? NetworkImage(widget.post.authorPhotoUrl!)
+                      : null,
+                  child: widget.post.authorPhotoUrl == null
+                      ? Text(
+                          widget.post.authorName[0].toUpperCase(),
+                          style: const TextStyle(fontSize: 18),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.post.authorName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        widget.post.getTimeAgo(),
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isOwnPost)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert),
+                    tooltip: 'Post options',
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        widget.onEdit();
+                      } else if (value == 'delete') {
+                        widget.onDelete();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 20),
+                            SizedBox(width: 12),
+                            Text('Edit'),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                            SizedBox(width: 12),
+                            Text('Delete', style: TextStyle(color: Colors.red)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+
+          // Post text with expandable option
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final textSpan = TextSpan(
+                  text: widget.post.text,
+                  style: const TextStyle(fontSize: 15),
+                );
+                final textPainter = TextPainter(
+                  text: textSpan,
+                  maxLines: 3,
+                  textDirection: TextDirection.ltr,
+                )..layout(maxWidth: constraints.maxWidth);
+                
+                final isTextLong = textPainter.didExceedMaxLines;
+                
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.post.text,
+                      style: const TextStyle(fontSize: 15),
+                      maxLines: _isTextExpanded ? null : 3,
+                      overflow: _isTextExpanded ? null : TextOverflow.ellipsis,
+                    ),
+                    if (isTextLong)
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _isTextExpanded = !_isTextExpanded;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            _isTextExpanded ? 'See less' : 'See more',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+
+          // Tagged members
+          if (widget.post.taggedMembers.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Icon(
+                    Icons.person,
+                    size: 14,
+                    color: Colors.grey[600],
+                  ),
+                  ...widget.post.taggedMembers.map((member) {
+                    return InkWell(
+                      onTap: () => _navigateToMemberProfile(context, member.uid),
+                      child: Text(
+                        member.name,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    );
+                  }).expand((tagWidget) => [
+                        tagWidget,
+                        Text(
+                          ', ',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ]).toList()
+                    ..removeLast(), // Remove trailing comma
+                ],
+              ),
+            ),
+          ],
+
+          // Post image (if exists) - full-width with 3:2 aspect ratio
+          if (widget.post.imageUrl != null) ...[
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: () => _showFullImage(context, widget.post.imageUrl!),
+              child: AspectRatio(
+                aspectRatio: 1.5, // 3:2 ratio
+                child: Image.network(
+                  widget.post.imageUrl!,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  // Show placeholder immediately while image loads
+                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                    if (wasSynchronouslyLoaded) return child;
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: frame != null
+                          ? child
+                          : Container(
+                              color: Colors.grey[200],
+                              child: Center(
+                                child: Icon(
+                                  Icons.image,
+                                  size: 48,
+                                  color: Colors.grey[400],
+                                ),
+                              ),
+                            ),
+                    );
+                  },
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      color: Colors.grey[200],
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: Colors.grey[300],
+                      child: const Center(
+                        child: Icon(Icons.broken_image, size: 64),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+
+          // Actions: Like and Comment
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              children: [
+                // Like button
+                InkWell(
+                  onTap: widget.onLike,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isLiked ? Icons.favorite : Icons.favorite_border,
+                          color: isLiked ? Colors.red : Colors.grey[700],
+                          size: 20,
+                        ),
+                        if (widget.post.likesCount > 0) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            '${widget.post.likesCount}',
+                            style: TextStyle(
+                              color: Colors.grey[700],
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(width: 16),
+
+                // Comment button
+                InkWell(
+                  onTap: widget.onComment,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.mode_comment_outlined,
+                          color: Colors.grey[700],
+                          size: 20,
+                        ),
+                        if (widget.post.commentsCount > 0) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            '${widget.post.commentsCount}',
+                            style: TextStyle(
+                              color: Colors.grey[700],
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFullImage(BuildContext context, String imageUrl) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => _FullScreenImageView(imageUrl: imageUrl),
+      ),
+    );
+  }
+
+  Future<void> _navigateToMemberProfile(BuildContext context, String memberUid) async {
+    try {
+      // Fetch member data from Firestore
+      final doc = await FirebaseService.firestore
+          .collection('users')
+          .doc(memberUid)
+          .get();
+      
+      if (!doc.exists) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Member profile not found')),
+          );
+        }
+        return;
+      }
+
+      final userData = doc.data() as Map<String, dynamic>;
+      userData['name'] = userData['displayName'] ?? userData['name'] ?? 'Unknown';
+      
+      if (context.mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => UserDetailScreen(
+              userId: memberUid,
+              userData: userData,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading profile: $e')),
+        );
+      }
+    }
+  }
+}
+
+/// Desktop-optimized post card for grid layout
+class _DesktopPostCard extends StatefulWidget {
+  final Post post;
+  final String currentUserUid;
+  final VoidCallback onLike;
+  final VoidCallback onComment;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _DesktopPostCard({
+    required this.post,
+    required this.currentUserUid,
+    required this.onLike,
+    required this.onComment,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  State<_DesktopPostCard> createState() => _DesktopPostCardState();
+}
+
+class _DesktopPostCardState extends State<_DesktopPostCard> {
+  @override
+  Widget build(BuildContext context) {
+    final isLiked = widget.post.isLikedBy(widget.currentUserUid);
+    final isOwnPost = widget.post.authorUid == widget.currentUserUid;
+
+    return Card(
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: InkWell(
+        onTap: () => _showPostDetail(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Post image (if exists) - as banner at top
+            if (widget.post.imageUrl != null)
+              Expanded(
+                flex: 3,
+                child: Image.network(
+                  widget.post.imageUrl!,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: Colors.grey[200],
+                      child: const Center(
+                        child: Icon(Icons.broken_image, size: 48),
+                      ),
+                    );
+                  },
+                ),
+              )
+            else
+              const Expanded(
+                flex: 2,
+                child: SizedBox(),
+              ),
+
+            // Content area
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header: Author info
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundImage: widget.post.authorPhotoUrl != null
+                              ? NetworkImage(widget.post.authorPhotoUrl!)
+                              : null,
+                          child: widget.post.authorPhotoUrl == null
+                              ? Text(
+                                  widget.post.authorName[0].toUpperCase(),
+                                  style: const TextStyle(fontSize: 12),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.post.authorName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                widget.post.getTimeAgo(),
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isOwnPost)
+                          PopupMenuButton<String>(
+                            icon: Icon(Icons.more_vert, size: 18, color: Colors.grey[600]),
+                            tooltip: 'Post options',
+                            padding: EdgeInsets.zero,
+                            onSelected: (value) {
+                              if (value == 'edit') {
+                                widget.onEdit();
+                              } else if (value == 'delete') {
+                                widget.onDelete();
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 20),
+                                    SizedBox(width: 12),
+                                    Text('Edit'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                                    SizedBox(width: 12),
+                                    Text('Delete', style: TextStyle(color: Colors.red)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // Post text (truncated)
+                    Expanded(
+                      child: Text(
+                        widget.post.text,
+                        style: const TextStyle(fontSize: 13),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+
+                    // Actions: Like and Comment
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: widget.onLike,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isLiked ? Icons.favorite : Icons.favorite_border,
+                                  color: isLiked ? Colors.red : Colors.grey[600],
+                                  size: 18,
+                                ),
+                                if (widget.post.likesCount > 0) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${widget.post.likesCount}',
+                                    style: TextStyle(
+                                      color: Colors.grey[600],
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        InkWell(
+                          onTap: widget.onComment,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.mode_comment_outlined,
+                                  color: Colors.grey[600],
+                                  size: 18,
+                                ),
+                                if (widget.post.commentsCount > 0) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${widget.post.commentsCount}',
+                                    style: TextStyle(
+                                      color: Colors.grey[600],
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showPostDetail(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600, maxHeight: 700),
+          child: _PostDetailDialog(
+            post: widget.post,
+            currentUserUid: widget.currentUserUid,
+            onLike: widget.onLike,
+            onComment: widget.onComment,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Post detail dialog for desktop view
+class _PostDetailDialog extends StatelessWidget {
+  final Post post;
+  final String currentUserUid;
+  final VoidCallback onLike;
+  final VoidCallback onComment;
+
+  const _PostDetailDialog({
+    required this.post,
+    required this.currentUserUid,
+    required this.onLike,
+    required this.onComment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLiked = post.isLikedBy(currentUserUid);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header with close button
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundImage: post.authorPhotoUrl != null
+                    ? NetworkImage(post.authorPhotoUrl!)
+                    : null,
+                child: post.authorPhotoUrl == null
+                    ? Text(
+                        post.authorName[0].toUpperCase(),
+                        style: const TextStyle(fontSize: 16),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      post.authorName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      post.getTimeAgo(),
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+
+        const Divider(height: 1),
+
+        // Post content
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  post.text,
+                  style: const TextStyle(fontSize: 15),
+                ),
+                if (post.imageUrl != null) ...[
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      post.imageUrl!,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ],
+                if (post.taggedMembers.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Icon(Icons.person, size: 14, color: Colors.grey[600]),
+                      ...post.taggedMembers.map((member) {
+                        return Text(
+                          member.name,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        );
+                      }).expand((tagWidget) => [
+                            tagWidget,
+                            Text(', ', style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                          ]).toList()
+                        ..removeLast(),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        const Divider(height: 1),
+
+        // Actions
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              TextButton.icon(
+                onPressed: onLike,
+                icon: Icon(
+                  isLiked ? Icons.favorite : Icons.favorite_border,
+                  color: isLiked ? Colors.red : null,
+                ),
+                label: Text('${post.likesCount} ${post.likesCount == 1 ? 'Like' : 'Likes'}'),
+              ),
+              const SizedBox(width: 16),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onComment();
+                },
+                icon: const Icon(Icons.mode_comment_outlined),
+                label: Text('${post.commentsCount} ${post.commentsCount == 1 ? 'Comment' : 'Comments'}'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FullScreenImageView extends StatelessWidget {
+  final String imageUrl;
+
+  const _FullScreenImageView({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        elevation: 0,
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Image.network(
+            imageUrl,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return Container(
+                color: Colors.grey[900],
+                child: const Center(
+                  child: Icon(Icons.broken_image, size: 64, color: Colors.white),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

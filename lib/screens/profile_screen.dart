@@ -1,0 +1,854 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'dart:io';
+import '../services/firebase_service.dart';
+import '../services/post_service.dart';
+import '../constants/profile_constants.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  
+  // Personal Information
+  final _nickNameController = TextEditingController();
+  final _dobController = TextEditingController();
+  String? _selectedBloodGroup;
+  String? _selectedHomeDistrict;
+  
+  // Contact Information
+  final _phoneController = TextEditingController();
+  final _altPhoneController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _residentialAreaController = TextEditingController();
+  
+  // Academic Information
+  final _studentIdController = TextEditingController();
+  final _registrationIdController = TextEditingController();
+  final _graduationSubjectController = TextEditingController();
+  final _graduationInstitutionController = TextEditingController();
+  
+  // Professional Information
+  final _professionController = TextEditingController();
+  final _professionalDetailsController = TextEditingController();
+  final _companyController = TextEditingController();
+  final _workLocationController = TextEditingController();
+  
+  // Additional
+  String? _selectedPoloSize;
+  final _linkedInController = TextEditingController();
+  final ImagePicker _imagePicker = ImagePicker();
+  
+  bool _isLoading = true;
+  bool _isSaving = false;
+  bool _isUploadingImage = false;
+  String? _currentPhotoUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  @override
+  void dispose() {
+    // Personal Information
+    _nickNameController.dispose();
+    _dobController.dispose();
+    
+    // Contact Information
+    _phoneController.dispose();
+    _altPhoneController.dispose();
+    _addressController.dispose();
+    _residentialAreaController.dispose();
+    
+    // Academic Information
+    _studentIdController.dispose();
+    _registrationIdController.dispose();
+    _graduationSubjectController.dispose();
+    _graduationInstitutionController.dispose();
+    
+    // Professional Information
+    _professionController.dispose();
+    _professionalDetailsController.dispose();
+    _companyController.dispose();
+    _workLocationController.dispose();
+    
+    // Additional
+    _linkedInController.dispose();
+    
+    super.dispose();
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final user = FirebaseService.currentUser;
+      if (user != null) {
+        setState(() {
+          _currentPhotoUrl = user.photoURL;
+        });
+        
+        final doc = await FirebaseService.getUserProfile(user.uid);
+        if (doc.exists) {
+          final data = doc.data() as Map<String, dynamic>;
+          setState(() {
+            // Personal Information
+            _nickNameController.text = data['nickName'] ?? '';
+            _dobController.text = data['dateOfBirth'] ?? '';
+            _selectedBloodGroup = _normalizeBloodGroup(data['bloodGroup']);
+            _selectedHomeDistrict = data['homeDistrict'];
+            
+            // Contact Information
+            _phoneController.text = data['phoneNumber'] ?? '';
+            _altPhoneController.text = data['altPhoneNumber'] ?? '';
+            _addressController.text = data['address'] ?? '';
+            _residentialAreaController.text = data['residentialArea'] ?? '';
+            
+            // Academic Information
+            _studentIdController.text = data['studentId'] ?? '';
+            _registrationIdController.text = data['registrationId'] ?? '';
+            _graduationSubjectController.text = data['graduationSubject'] ?? '';
+            _graduationInstitutionController.text = data['graduationInstitution'] ?? '';
+            
+            // Professional Information
+            _professionController.text = data['profession'] ?? '';
+            _professionalDetailsController.text = data['professionalDetails'] ?? '';
+            _companyController.text = data['company'] ?? '';
+            _workLocationController.text = data['workLocation'] ?? '';
+            
+            // Additional
+            _selectedPoloSize = data['poloSize'];
+            _linkedInController.text = data['linkedIn'] ?? '';
+            
+            // Use custom photo if available, otherwise Google photo
+            _currentPhotoUrl = data['photoUrl'] ?? user.photoURL;
+            _isLoading = false;
+          });
+        } else {
+          setState(() => _isLoading = false);
+        }
+      }
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading profile: $e')),
+        );
+      }
+    }
+  }
+
+  // Normalize blood group values from old format (O+ve) to new format (O+)
+  String? _normalizeBloodGroup(String? value) {
+    if (value == null || value.isEmpty) return null;
+    
+    final Map<String, String> bloodGroupMap = {
+      'A+ve': 'A+',
+      'A-ve': 'A-',
+      'B+ve': 'B+',
+      'B-ve': 'B-',
+      'O+ve': 'O+',
+      'O-ve': 'O-',
+      'AB+ve': 'AB+',
+      'AB-ve': 'AB-',
+    };
+    
+    return bloodGroupMap[value] ?? value;
+  }
+
+  Future<void> _pickAndCropImage(ImageSource source) async {
+    try {
+      final colorScheme = Theme.of(context).colorScheme;
+      
+      // Pick image
+      final XFile? pickedFile = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 80,
+      );
+
+      if (pickedFile == null) return;
+
+      // Crop image with square aspect ratio
+      final CroppedFile? croppedFile = await ImageCropper().cropImage(
+        sourcePath: pickedFile.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop Profile Picture',
+            toolbarColor: colorScheme.primary,
+            toolbarWidgetColor: colorScheme.onPrimary,
+            lockAspectRatio: true,
+            initAspectRatio: CropAspectRatioPreset.square,
+          ),
+          IOSUiSettings(
+            title: 'Crop Profile Picture',
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+          ),
+        ],
+      );
+
+      if (croppedFile == null) return;
+
+      // Upload to Firebase Storage
+      setState(() => _isUploadingImage = true);
+
+      final user = FirebaseService.currentUser;
+      if (user != null) {
+        final downloadUrl = await FirebaseService.uploadProfilePicture(
+          uid: user.uid,
+          imageFile: File(croppedFile.path),
+        );
+
+        if (downloadUrl != null && mounted) {
+          setState(() {
+            _currentPhotoUrl = downloadUrl;
+            _isUploadingImage = false;
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile picture updated successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } else if (mounted) {
+          setState(() => _isUploadingImage = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to upload profile picture'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() => _isUploadingImage = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showImageSourceDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Text(
+                  'Change Profile Picture',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: Icon(Icons.camera_alt, color: colorScheme.primary),
+                  title: const Text('Take Photo'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _pickAndCropImage(ImageSource.camera);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.photo_library, color: colorScheme.primary),
+                  title: const Text('Choose from Gallery'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _pickAndCropImage(ImageSource.gallery);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _selectDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1950),
+      lastDate: DateTime.now(),
+    );
+    
+    if (picked != null) {
+      setState(() {
+        _dobController.text = '${picked.day}/${picked.month}/${picked.year}';
+      });
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+
+    try {
+      final user = FirebaseService.currentUser;
+      if (user != null) {
+        await FirebaseService.updateUserProfile(
+          uid: user.uid,
+          data: {
+            // Personal Information
+            'nickName': _nickNameController.text.trim(),
+            'dateOfBirth': _dobController.text.trim(),
+            'bloodGroup': _selectedBloodGroup,
+            'homeDistrict': _selectedHomeDistrict,
+            
+            // Contact Information
+            'phoneNumber': _phoneController.text.trim(),
+            'altPhoneNumber': _altPhoneController.text.trim(),
+            'address': _addressController.text.trim(),
+            'residentialArea': _residentialAreaController.text.trim(),
+            
+            // Academic Information
+            'studentId': _studentIdController.text.trim(),
+            'registrationId': _registrationIdController.text.trim(),
+            'graduationSubject': _graduationSubjectController.text.trim(),
+            'graduationInstitution': _graduationInstitutionController.text.trim(),
+            
+            // Professional Information
+            'profession': _professionController.text.trim(),
+            'professionalDetails': _professionalDetailsController.text.trim(),
+            'company': _companyController.text.trim(),
+            'workLocation': _workLocationController.text.trim(),
+            
+            // Additional
+            'poloSize': _selectedPoloSize,
+            'linkedIn': _linkedInController.text.trim(),
+          },
+        );
+
+        // Create an activity post about the profile update
+        await PostService.createMemberActivityPost(
+          memberUid: user.uid,
+          memberName: user.displayName ?? 'A member',
+          memberStudentId: _studentIdController.text.trim(),
+          memberPhotoUrl: user.photoURL,
+          type: 'updated',
+        );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error updating profile: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseService.currentUser;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Profile'),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              colorScheme.surfaceContainerLow,
+              colorScheme.surface,
+            ],
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              // Header with Profile Pic and Name/Email
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Profile Picture with Change Button
+                  Stack(
+                    children: [
+                      _isUploadingImage
+                          ? Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colorScheme.primaryContainer,
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            )
+                          : _currentPhotoUrl != null && _currentPhotoUrl!.isNotEmpty
+                              ? CircleAvatar(
+                                  radius: 40,
+                                  backgroundImage: NetworkImage(_currentPhotoUrl!),
+                                  backgroundColor: colorScheme.primaryContainer,
+                                )
+                              : CircleAvatar(
+                                  radius: 40,
+                                  backgroundColor: colorScheme.primaryContainer,
+                                  child: Icon(
+                                    Icons.person,
+                                    size: 40,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onTap: _showImageSourceDialog,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: colorScheme.surface, width: 2),
+                            ),
+                            child: Icon(
+                              Icons.camera_alt,
+                              size: 20,
+                              color: colorScheme.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  
+                  // Name and Email
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.displayName ?? 'User',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user?.email ?? 'No email',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Personal Information Section
+              _buildSectionCard(
+                title: 'Personal Information',
+                children: [
+                  _buildTextField(
+                    controller: _nickNameController,
+                    label: 'Nick Name',
+                    icon: Icons.person_outline,
+                    hint: 'Enter your nick name',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDateField(
+                    controller: _dobController,
+                    label: 'Date of Birth',
+                    icon: Icons.cake,
+                    hint: 'Select your date of birth',
+                    onTap: _selectDate,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDropdownField(
+                    label: 'Blood Group',
+                    icon: Icons.bloodtype,
+                    value: _selectedBloodGroup,
+                    items: ProfileConstants.bloodGroups,
+                    hint: 'Select blood group',
+                    onChanged: (value) => setState(() => _selectedBloodGroup = value),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDropdownField(
+                    label: 'Home District',
+                    icon: Icons.home,
+                    value: _selectedHomeDistrict,
+                    items: ProfileConstants.districts,
+                    hint: 'Select home district',
+                    onChanged: (value) => setState(() => _selectedHomeDistrict = value),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Contact Information Section
+              _buildSectionCard(
+                title: 'Contact Information',
+                children: [
+                  _buildTextField(
+                    controller: _phoneController,
+                    label: 'Mobile Number',
+                    icon: Icons.phone,
+                    keyboardType: TextInputType.phone,
+                    hint: 'Enter your mobile number',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _altPhoneController,
+                    label: 'Alternative Mobile (Optional)',
+                    icon: Icons.phone_android,
+                    keyboardType: TextInputType.phone,
+                    hint: 'Enter alternative number',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _addressController,
+                    label: 'Current Address',
+                    icon: Icons.location_on,
+                    hint: 'Enter your current address',
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _residentialAreaController,
+                    label: 'Residential Area (Optional)',
+                    icon: Icons.location_city,
+                    hint: 'e.g., Dhanmondi, Dhaka',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Academic Information Section
+              _buildSectionCard(
+                title: 'Academic Information',
+                children: [
+                  _buildTextField(
+                    controller: _studentIdController,
+                    label: 'Student ID',
+                    icon: Icons.badge,
+                    hint: 'Enter your student ID',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _registrationIdController,
+                    label: 'Registration ID (Optional)',
+                    icon: Icons.numbers,
+                    hint: 'Enter registration ID',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _graduationSubjectController,
+                    label: 'Graduation Subject (Optional)',
+                    icon: Icons.school,
+                    hint: 'e.g., Economics, Physics, etc.',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _graduationInstitutionController,
+                    label: 'Graduation Institution (Optional)',
+                    icon: Icons.account_balance,
+                    hint: 'e.g., Dhaka University',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Professional Information Section
+              _buildSectionCard(
+                title: 'Professional Information',
+                children: [
+                  _buildTextField(
+                    controller: _professionController,
+                    label: 'Profession (Optional)',
+                    icon: Icons.work,
+                    hint: 'e.g., Doctor, Engineer, Banker',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _professionalDetailsController,
+                    label: 'Professional Details (Optional)',
+                    icon: Icons.description,
+                    hint: 'Designation, responsibilities, etc.',
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _companyController,
+                    label: 'Company/Organization (Optional)',
+                    icon: Icons.business,
+                    hint: 'Enter company name',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _workLocationController,
+                    label: 'Work Location (Optional)',
+                    icon: Icons.location_city,
+                    hint: 'e.g., Dhaka, Bangladesh',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Additional Information Section
+              _buildSectionCard(
+                title: 'Additional Information',
+                children: [
+                  _buildDropdownField(
+                    label: 'Polo/T-Shirt Size (Optional)',
+                    icon: Icons.checkroom,
+                    value: _selectedPoloSize,
+                    items: ProfileConstants.shirtSizes,
+                    hint: 'Select your size',
+                    onChanged: (value) => setState(() => _selectedPoloSize = value),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _linkedInController,
+                    label: 'LinkedIn Profile (Optional)',
+                    icon: Icons.link,
+                    hint: 'Enter LinkedIn URL',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Save Button
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _isSaving ? null : _saveProfile,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: _isSaving
+                      ? SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              colorScheme.onPrimary,
+                            ),
+                          ),
+                        )
+                      : const Text('Save Profile'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Logout Button
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    // Show confirmation dialog
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) {
+                        final dialogColorScheme = Theme.of(context).colorScheme;
+                        return AlertDialog(
+                          title: const Text('Sign Out'),
+                          content: const Text('Are you sure you want to sign out?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(context).pop(false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.of(context).pop(true),
+                              child: Text(
+                                'Sign Out',
+                                style: TextStyle(color: dialogColorScheme.error),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+
+                    if (confirmed == true && mounted) {
+                      await FirebaseService.signOut();
+                      if (mounted) {
+                        Navigator.of(context).pushReplacementNamed('/');
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text(
+                    'Sign Out',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(color: colorScheme.error, width: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String title,
+    required List<Widget> children,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required String hint,
+    required VoidCallback onTap,
+  }) {
+    return TextFormField(
+      controller: controller,
+      readOnly: true,
+      onTap: onTap,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon),
+        suffixIcon: const Icon(Icons.calendar_today),
+      ),
+    );
+  }
+
+  Widget _buildDropdownField({
+    required String label,
+    required IconData icon,
+    required String? value,
+    required List<String> items,
+    required String hint,
+    required Function(String?) onChanged,
+  }) {
+    // Ensure value is in items list, otherwise set to null
+    final safeValue = (value != null && value.isNotEmpty && items.contains(value)) ? value : null;
+    
+    return DropdownButtonFormField<String>(
+      value: safeValue,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon),
+      ),
+      items: items.map((String item) {
+        return DropdownMenuItem<String>(
+          value: item,
+          child: Text(item),
+        );
+      }).toList(),
+      onChanged: onChanged,
+      isExpanded: true,
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? hint,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+  }) {
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon),
+      ),
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+    );
+  }
+}

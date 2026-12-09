@@ -1,0 +1,60 @@
+YOUR APP FINGERPRINTS FOR FIREBASE CONSOLE
+===========================================
+
+Package Name: com.nayeemahmad.prarobdho95
+
+SHA-1 Fingerprint (Copy this):
+D5:76:A1:8D:C9:B2:4A:9B:4F:F9:F3:1B:7B:6B:93:85:1B:4D:8D:D7
+
+SHA-256 Fingerprint (Copy this):
+9F:99:8B:D7:47:06:46:C0:CD:CB:D6:81:ED:CF:F1:AD:4D:A4:A9:E5:BF:FE:D5:6C:5C:6D:8A:8F:96:07:E1:DB
+
+===========================================
+
+STEP-BY-STEP INSTRUCTIONS:
+
+1. Go to Firebase Console:
+   https://console.firebase.google.com/project/prarobdho95/settings/general
+
+2. Scroll down to "Your apps" section
+
+3. Find the Android icon with package name: com.nayeemahmad.prarobdho95
+
+4. Look for "SHA certificate fingerprints" section
+
+5. Click "Add fingerprint" button
+
+6. Paste the SHA-1 value above (without "SHA-1 Fingerprint:" text)
+
+7. Click "Add fingerprint" again
+
+8. Paste the SHA-256 value above (without "SHA-256 Fingerprint:" text)
+
+9. IMPORTANT: Click "Save" or the changes won't be applied
+
+10. Also enable Phone Authentication:
+    https://console.firebase.google.com/project/prarobdho95/authentication/providers
+    - Click on "Phone" provider
+    - Toggle to "Enable"
+    - Click "Save"
+
+11. After saving, download the updated google-services.json file from:
+    https://console.firebase.google.com/project/prarobdho95/settings/general
+    (You'll see a download button in your app section)
+
+12. Replace the file at: android/app/google-services.json
+
+13. Wait 2-3 minutes for changes to propagate
+
+14. Then run: flutter clean && flutter run
+
+===========================================
+
+IMPORTANT NOTES:
+- You MUST add BOTH SHA-1 AND SHA-256 fingerprints
+- Phone authentication will NOT work without these fingerprints
+- Make sure to click "Save" after adding them
+- Download and replace google-services.json after adding fingerprints
+- Wait a few minutes before testing again
+
+===========================================

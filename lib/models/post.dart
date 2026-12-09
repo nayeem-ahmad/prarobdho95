@@ -1,0 +1,150 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Tagged member in a post
+class TaggedMember {
+  final String uid;
+  final String name;
+  final String studentId;
+
+  TaggedMember({
+    required this.uid,
+    required this.name,
+    required this.studentId,
+  });
+
+  factory TaggedMember.fromMap(Map<String, dynamic> map) {
+    return TaggedMember(
+      uid: map['uid'] ?? '',
+      name: map['name'] ?? '',
+      studentId: map['studentId'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'name': name,
+      'studentId': studentId,
+    };
+  }
+}
+
+/// Model for user posts/updates
+class Post {
+  final String id;
+  final String authorUid;
+  final String authorName;
+  final String? authorPhotoUrl;
+  final String text;
+  final String? imageUrl;
+  final DateTime createdAt;
+  final List<String> likedBy; // UIDs of users who liked
+  final int commentsCount;
+  final List<TaggedMember> taggedMembers; // List of tagged members
+
+  Post({
+    required this.id,
+    required this.authorUid,
+    required this.authorName,
+    this.authorPhotoUrl,
+    required this.text,
+    this.imageUrl,
+    required this.createdAt,
+    this.likedBy = const [],
+    this.commentsCount = 0,
+    this.taggedMembers = const [],
+  });
+
+  /// Create Post from Firestore document
+  factory Post.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Post(
+      id: doc.id,
+      authorUid: data['authorUid'] ?? '',
+      authorName: data['authorName'] ?? 'Unknown',
+      authorPhotoUrl: data['authorPhotoUrl'],
+      text: data['text'] ?? '',
+      imageUrl: data['imageUrl'],
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      likedBy: List<String>.from(data['likedBy'] ?? []),
+      commentsCount: data['commentsCount'] ?? 0,
+      taggedMembers: (data['taggedMembers'] as List<dynamic>?)
+              ?.map((m) => TaggedMember.fromMap(m as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
+
+  /// Convert Post to Firestore map
+  Map<String, dynamic> toFirestore() {
+    return {
+      'authorUid': authorUid,
+      'authorName': authorName,
+      'authorPhotoUrl': authorPhotoUrl,
+      'text': text,
+      'imageUrl': imageUrl,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'likedBy': likedBy,
+      'commentsCount': commentsCount,
+      'taggedMembers': taggedMembers.map((m) => m.toMap()).toList(),
+    };
+  }
+
+  /// Get like count
+  int get likesCount => likedBy.length;
+
+  /// Check if user liked this post
+  bool isLikedBy(String uid) => likedBy.contains(uid);
+
+  /// Copy with method for immutable updates
+  Post copyWith({
+    String? id,
+    String? authorUid,
+    String? authorName,
+    String? authorPhotoUrl,
+    String? text,
+    String? imageUrl,
+    DateTime? createdAt,
+    List<String>? likedBy,
+    int? commentsCount,
+    List<TaggedMember>? taggedMembers,
+  }) {
+    return Post(
+      id: id ?? this.id,
+      authorUid: authorUid ?? this.authorUid,
+      authorName: authorName ?? this.authorName,
+      authorPhotoUrl: authorPhotoUrl ?? this.authorPhotoUrl,
+      text: text ?? this.text,
+      imageUrl: imageUrl ?? this.imageUrl,
+      createdAt: createdAt ?? this.createdAt,
+      likedBy: likedBy ?? this.likedBy,
+      commentsCount: commentsCount ?? this.commentsCount,
+      taggedMembers: taggedMembers ?? this.taggedMembers,
+    );
+  }
+
+  /// Get time ago string
+  String getTimeAgo() {
+    final now = DateTime.now();
+    final difference = now.difference(createdAt);
+
+    if (difference.inSeconds < 60) {
+      return 'Just now';
+    } else if (difference.inMinutes < 60) {
+      return '${difference.inMinutes}m ago';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours}h ago';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays}d ago';
+    } else if (difference.inDays < 30) {
+      final weeks = (difference.inDays / 7).floor();
+      return '$weeks${weeks == 1 ? " week" : " weeks"} ago';
+    } else if (difference.inDays < 365) {
+      final months = (difference.inDays / 30).floor();
+      return '$months${months == 1 ? " month" : " months"} ago';
+    } else {
+      final years = (difference.inDays / 365).floor();
+      return '$years${years == 1 ? " year" : " years"} ago';
+    }
+  }
+}

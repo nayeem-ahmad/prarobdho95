@@ -1,0 +1,656 @@
+import 'package:flutter/material.dart';
+import '../services/firebase_service.dart';
+import '../services/role_service.dart';
+import '../models/user_role.dart';
+import 'manage_members_screen.dart';
+import 'manage_notices_screen.dart';
+import 'manage_galleries_screen.dart';
+import 'compose_notification_screen.dart';
+import 'debug_role_screen.dart';
+
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({super.key});
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  UserRole? _currentUserRole;
+  String? _currentUserGroup;
+  bool _isLoadingRole = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserRole();
+  }
+
+  Future<void> _loadUserRole() async {
+    final user = FirebaseService.currentUser;
+    if (user != null) {
+      final role = await RoleService.getUserRole(user.uid);
+      final group = await RoleService.getUserGroup(user.uid);
+      setState(() {
+        _currentUserRole = role;
+        _currentUserGroup = group;
+        _isLoadingRole = false;
+      });
+    }
+  }
+
+  Widget _buildSquareButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+    required double width,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: width,
+        height: width, // Square shape
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 36,
+              color: Colors.white,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    
+    if (_isLoadingRole) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Admin'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'Back',
+          ),
+          actions: [
+            // Debug button to check role
+            IconButton(
+              icon: const Icon(Icons.bug_report),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const DebugRoleScreen(),
+                  ),
+                );
+              },
+              tooltip: 'Debug Role',
+            ),
+          ],
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final isSuperAdmin = _currentUserRole == UserRole.superAdmin;
+    final isAdmin = _currentUserRole == UserRole.admin || isSuperAdmin;
+    final isGroupAdmin = _currentUserRole == UserRole.groupAdmin;
+
+    String getManageMembersTitle() {
+      if (isSuperAdmin || isAdmin) {
+        return 'Manage All Members';
+      } else if (isGroupAdmin) {
+        return 'Manage Group ${_currentUserGroup ?? ''} Members';
+      }
+      return 'Manage Members';
+    }
+
+    String getManageMembersDescription() {
+      if (isSuperAdmin) {
+        return 'Add new members, edit existing member information, delete members, and assign roles (Super Admin, Admin, Group Admin).';
+      } else if (isAdmin) {
+        return 'Add new members, edit existing member information, and delete members from the directory.';
+      } else if (isGroupAdmin) {
+        return 'Add new members to Group ${_currentUserGroup ?? ''}, edit member information, and delete members in your group.';
+      }
+      return 'Manage members in the directory.';
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Admin'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+          tooltip: 'Back',
+        ),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [colorScheme.surfaceContainerLow, colorScheme.surface],
+          ),
+        ),
+        child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Quick Actions Card - All buttons at the top
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.admin_panel_settings,
+                          color: colorScheme.primary,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Admin Actions',
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_currentUserRole != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: colorScheme.outline),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _currentUserRole == UserRole.superAdmin
+                                  ? Icons.admin_panel_settings
+                                  : _currentUserRole == UserRole.admin
+                                  ? Icons.manage_accounts
+                                  : Icons.supervisor_account,
+                              color: colorScheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your Role: ${_currentUserRole!.displayName}',
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (_currentUserGroup != null &&
+                                      _currentUserGroup!.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Group ${_currentUserGroup}',
+                                      style: textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    
+                    // All Action Buttons in Grid
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final buttonWidth = (constraints.maxWidth - 24) / 3; // 3 buttons per row with spacing
+                        
+                        // Build list of buttons based on role
+                        List<Widget> buttons = [
+                          _buildSquareButton(
+                            icon: Icons.people,
+                            label: isGroupAdmin ? 'Members' : 'Members',
+                            color: colorScheme.primary,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const ManageMembersScreen(),
+                                ),
+                              );
+                            },
+                            width: buttonWidth,
+                          ),
+                        ];
+                        
+                        if (isAdmin || isSuperAdmin) {
+                          buttons.addAll([
+                            _buildSquareButton(
+                              icon: Icons.notifications_active,
+                              label: 'Notifications',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ComposeNotificationScreen(),
+                                  ),
+                                );
+                              },
+                              width: buttonWidth,
+                            ),
+                            _buildSquareButton(
+                              icon: Icons.campaign,
+                              label: 'Notices',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ManageNoticesScreen(),
+                                  ),
+                                );
+                              },
+                              width: buttonWidth,
+                            ),
+                            _buildSquareButton(
+                              icon: Icons.photo_library,
+                              label: 'Memories',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ManageGalleriesScreen(),
+                                  ),
+                                );
+                              },
+                              width: buttonWidth,
+                            ),
+                          ]);
+                        }
+                        
+                        if (isSuperAdmin) {
+                          buttons.addAll([
+                            _buildSquareButton(
+                              icon: Icons.upload_file,
+                              label: 'Import CSV',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.of(context).pushNamed('/admin-import');
+                              },
+                              width: buttonWidth,
+                            ),
+                            _buildSquareButton(
+                              icon: Icons.delete_forever,
+                              label: 'Clear Data',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.of(context).pushNamed('/clear-data');
+                              },
+                              width: buttonWidth,
+                            ),
+                          ]);
+                        }
+                        
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: buttons,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            
+            // Details Section Header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+              child: Text(
+                'Details',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Manage Members Details
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.people,
+                          color: Colors.green.shade700,
+                          size: 24,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            getManageMembersTitle(),
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      getManageMembersDescription(),
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 14,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            if (isAdmin || isSuperAdmin) ...[
+              // Send Notifications Details
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_active,
+                            color: Colors.orange.shade700,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Send Notifications',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Send instant notifications to all members, specific groups, or individual members. Keep everyone informed about important updates, events, and announcements.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Manage Notices Details
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.campaign_outlined,
+                            color: Colors.deepPurple.shade600,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Manage Notices',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Create announcements, publish event updates, and keep members informed with timely notices.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Manage Memories Details
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.photo_library_outlined,
+                            color: Colors.teal.shade600,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Manage Memories',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Create photo galleries, manage member contributions, and preserve cherished memories together.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            
+            if (isSuperAdmin) ...[
+              // Import Members Details
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.upload_file,
+                            color: Colors.indigo.shade600,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Import Members from CSV',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Bulk import member data from a CSV file. This is useful for initially populating the directory or adding multiple members at once. The CSV file should contain columns for all member fields.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Clear All Data Details
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.delete_forever,
+                            color: Colors.red.shade700,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Clear All Data',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Remove all data from the system including members, notices, galleries, and photos. This action is irreversible and should be used with extreme caution. Your super admin account will be preserved.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber,
+                              color: Colors.red.shade700,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Warning: This action cannot be undone!',
+                                style: TextStyle(
+                                  color: Colors.red.shade900,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+}

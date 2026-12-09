@@ -1,0 +1,219 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is accessing their own data
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Helper function to get user role (with safe check)
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+             : null;
+    }
+    
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() in ['admin', 'superadmin', 'superAdmin'];
+    }
+    
+    // Helper function to check if user is super admin
+    function isSuperAdmin() {
+      return isAuthenticated() && getUserRole() in ['superadmin', 'superAdmin'];
+    }
+    
+    // Helper function to check if user is group admin
+    function isGroupAdmin() {
+      return isAuthenticated() && getUserRole() in ['groupAdmin', 'admin', 'superadmin', 'superAdmin'];
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      // Users can ALWAYS create their own profile (critical for signup)
+      // Admins can create any user document (for CSV import and member management)
+      allow create: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
+      
+      // Users can ALWAYS read their own data (no admin check needed for own data)
+      // Admins can read all user data
+      allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
+      
+      // Allow admins to list/query all users (needed for notifications and member management)
+      // Allow ANYONE (including unauthenticated) to query users by email or phoneNumber 
+      // with a limit of 1 (for authentication checks during sign-in)
+      allow list: if isAdmin() || isGroupAdmin() || request.query.limit == 1;
+      
+      // Users can update their own data
+      // Allow updating role if user email is nayeem.ahmad@gmail.com (TEMPORARY)
+      // Admins can update anyone's data
+      allow update: if isOwner(userId) || isAdmin()
+                    || (isAuthenticated() && request.auth.token.email.lower() == 'nayeem.ahmad@gmail.com');
+      
+      // Only super admins can delete users
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Verification Codes collection
+    match /verificationCodes/{email} {
+      // Only Cloud Functions can write verification codes
+      allow write: if false;
+      
+      // Users can read their own verification code (for dev mode button)
+      // In production, you might want to disable this entirely
+      allow read: if isAuthenticated() && request.auth.token.email.lower() == email;
+    }
+    
+    // Social Posts collection (Updates feature)
+    match /posts/{postId} {
+      // Anyone authenticated can read posts
+      allow read: if isAuthenticated();
+      
+      // Users can create their own posts
+      allow create: if isAuthenticated() && 
+                     request.auth.uid == request.resource.data.authorUid;
+      
+      // Users can update their own posts (for likedBy array)
+      // Also allow if only likedBy field is being modified
+      allow update: if isAuthenticated() && 
+                     (request.auth.uid == resource.data.authorUid ||
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])));
+      
+      // Users can only delete their own posts
+      allow delete: if isAuthenticated() && 
+                     request.auth.uid == resource.data.authorUid;
+      
+      // Comments subcollection
+      match /comments/{commentId} {
+        // Anyone authenticated can read comments
+        allow read: if isAuthenticated();
+        
+        // Users can create comments on any post
+        allow create: if isAuthenticated() && 
+                       request.auth.uid == request.resource.data.authorUid;
+        
+        // Users can only delete their own comments
+        allow delete: if isAuthenticated() && 
+                       request.auth.uid == resource.data.authorUid;
+      }
+    }
+
+    // Notices collection
+    match /notices/{noticeId} {
+      // Any authenticated user can read notices
+      allow read: if isAuthenticated();
+
+      // Only admins can create or update notices
+      allow create, update: if isAdmin();
+
+      // Only admins can delete notices
+      allow delete: if isAdmin();
+    }
+
+    // Galleries collection (Memories feature)
+    match /galleries/{galleryId} {
+      // Anyone can read published galleries
+      allow read: if isAuthenticated() && resource.data.isPublished == true || isAdmin();
+      
+      // Only admins can create/update/delete galleries
+      allow create, update, delete: if isAdmin();
+      
+      // Media subcollection
+      match /media/{mediaId} {
+        // Anyone can read if parent gallery is published
+        allow read: if isAuthenticated() && 
+                     get(/databases/$(database)/documents/galleries/$(galleryId)).data.isPublished == true;
+        
+        // Authenticated users can upload media to published galleries
+        allow create: if isAuthenticated() && 
+                       get(/databases/$(database)/documents/galleries/$(galleryId)).data.isPublished == true;
+        
+        // Users can update their own media (for likes), admins can update any
+        allow update: if isAuthenticated() && 
+                        (request.auth.uid == resource.data.uploadedByUid || isAdmin());
+        
+        // Only admins can delete media
+        allow delete: if isAdmin();
+      }
+    }
+    
+    // Messages/Chat collection (if you add this feature)
+    match /messages/{messageId} {
+      // Anyone authenticated can read messages
+      allow read: if isAuthenticated();
+      
+      // Anyone authenticated can send messages
+      allow create: if isAuthenticated();
+      
+      // Only message sender or admins can update/delete
+      allow update, delete: if isOwner(resource.data.senderId) || isAdmin();
+    }
+    
+    // Groups collection (if you add this feature)
+    match /groups/{groupId} {
+      // Anyone authenticated can read groups
+      allow read: if isAuthenticated();
+      
+      // Only group admins and admins can create/update groups
+      allow create, update: if isGroupAdmin();
+      
+      // Only admins can delete groups
+      allow delete: if isAdmin();
+    }
+    
+    // Events collection (if you add this feature)
+    match /events/{eventId} {
+      // Anyone authenticated can read events
+      allow read: if isAuthenticated();
+      
+      // Only group admins and admins can create/update events
+      allow create, update: if isGroupAdmin();
+      
+      // Only admins can delete events
+      allow delete: if isAdmin();
+    }
+    
+    // Notifications collection (main notifications)
+    match /notifications/{notificationId} {
+      // Anyone authenticated can read notifications
+      allow read: if isAuthenticated();
+      
+      // Only admins can create notifications
+      allow create: if isAdmin();
+      
+      // Only admins can update notifications (for read tracking)
+      allow update: if isAdmin();
+      
+      // Only super admins can delete notifications
+      allow delete: if isSuperAdmin();
+    }
+    
+    // User notifications subcollection
+    match /users/{userId}/notifications/{notificationId} {
+      // Users can read their own notifications, admins can read all
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Users can update their own notifications (mark as read)
+      // Admins can update any notification
+      allow update: if isOwner(userId) || isAdmin();
+      
+      // Users can delete their own notifications
+      // Admins can delete any notification
+      allow delete: if isOwner(userId) || isAdmin();
+      
+      // Admins can create notifications for any user (batch operation from notification service)
+      // This is checked against the requesting user (admin), not the userId in the path
+      allow create: if isAuthenticated() && getUserRole() in ['admin', 'superAdmin', 'superadmin'];
+    }
+    
+    // Default rule: deny all access not explicitly allowed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
