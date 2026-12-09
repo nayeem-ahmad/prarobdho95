@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/gallery.dart';
 import '../services/gallery_service.dart';
 import 'gallery_detail_screen.dart';
+import '../theme/app_theme.dart';
 
 class MemoriesScreen extends StatelessWidget {
   const MemoriesScreen({super.key});
@@ -19,7 +20,7 @@ class MemoriesScreen extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.deepPurple.shade50,
+            AppTheme.primaryLighter,
             Colors.white,
           ],
         ),
@@ -127,22 +128,22 @@ class MemoriesScreen extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
-                            color: Colors.deepPurple.shade100,
+                            color: AppTheme.primaryLight,
                             child: Icon(
                               Icons.broken_image,
                               size: 48,
-                              color: Colors.deepPurple.shade300,
+                              color: AppTheme.primaryMedium,
                             ),
                           );
                         },
                       )
                     else
                       Container(
-                        color: Colors.deepPurple.shade100,
+                        color: AppTheme.primaryLight,
                         child: Icon(
                           Icons.photo_library_outlined,
                           size: 48,
-                          color: Colors.deepPurple.shade300,
+                          color: AppTheme.primaryMedium,
                         ),
                       ),
 

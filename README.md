@@ -53,7 +53,15 @@ flutter run
 ./release.sh
 ```
 
-Set `DRIVE_FILE_ID` if you want the script to update a Google Drive file.
+This builds a release APK and uploads it to [Firebase App Distribution](https://console.firebase.google.com/project/prarobdho-95/appdistribution). Testers in the `internal` group get an email invite.
+
+Add tester emails to `firebase/testers.txt`, then:
+
+```bash
+firebase appdistribution:testers:add --file firebase/testers.txt --group-alias internal --project prarobdho-95
+```
+
+Set `DRIVE_FILE_ID` if you also want the script to update a Google Drive file.
 
 ## License
 

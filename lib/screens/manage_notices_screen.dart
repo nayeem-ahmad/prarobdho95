@@ -6,6 +6,7 @@ import '../services/firebase_service.dart';
 import '../services/notice_service.dart';
 import '../services/role_service.dart';
 import '../widgets/notice_editor_dialog.dart';
+import '../theme/app_theme.dart';
 
 class ManageNoticesScreen extends StatefulWidget {
   const ManageNoticesScreen({super.key});
@@ -57,7 +58,7 @@ class _ManageNoticesScreenState extends State<ManageNoticesScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Manage Notices'),
-          backgroundColor: Colors.deepPurple.shade700,
+          backgroundColor: AppTheme.primaryColor,
           foregroundColor: Colors.white,
         ),
         body: Center(

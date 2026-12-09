@@ -5,6 +5,7 @@ import '../services/role_service.dart';
 import '../models/user_role.dart';
 import '../widgets/role_assignment_dialog.dart';
 import 'member_form_screen.dart';
+import '../theme/app_theme.dart';
 
 class ManageMembersScreen extends StatefulWidget {
   const ManageMembersScreen({super.key});
@@ -161,7 +162,7 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Members'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Container(

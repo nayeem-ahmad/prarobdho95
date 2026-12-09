@@ -4,6 +4,7 @@ import '../models/gallery.dart';
 import '../services/gallery_service.dart';
 import '../services/firebase_service.dart';
 import '../utils/file_bytes_loader.dart';
+import '../theme/app_theme.dart';
 
 class GalleryEditorDialog extends StatefulWidget {
   final Gallery? gallery; // null for new gallery, non-null for editing
@@ -260,7 +261,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.deepPurple.shade700,
+                color: AppTheme.primaryColor,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Row(
@@ -452,7 +453,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
                         : Icon(_isEditMode ? Icons.save : Icons.add),
                     label: Text(_isSaving ? 'Saving...' : (_isEditMode ? 'Update' : 'Create')),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple.shade700,
+                      backgroundColor: AppTheme.primaryColor,
                       foregroundColor: Colors.white,
                     ),
                   ),

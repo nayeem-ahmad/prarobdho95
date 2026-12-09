@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/notice.dart';
 import '../services/firebase_service.dart';
 import '../services/notice_service.dart';
+import '../theme/app_theme.dart';
 
 class InsightsScreen extends StatelessWidget {
   final void Function(String group)? onGroupSelected;
@@ -27,7 +28,7 @@ class InsightsScreen extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.blue.shade50, Colors.white],
+          colors: [AppTheme.primaryLight, AppTheme.primaryLighter],
         ),
       ),
       child: SingleChildScrollView(
@@ -63,7 +64,7 @@ class InsightsScreen extends StatelessWidget {
                       title: 'Groups at a Glance',
                       subtitle: 'Track member distribution across groups',
                       icon: Icons.groups,
-                      accentColor: Colors.blue.shade600,
+                      accentColor: AppTheme.insightGroups,
                       items: _formatGroupEntries(groupCounts),
                       onItemTap: (item) {
                         final value = item.value;
@@ -77,7 +78,7 @@ class InsightsScreen extends StatelessWidget {
                       title: 'Professions Spotlight',
                       subtitle: 'See the professional diversity of the alumni',
                       icon: Icons.work_outline,
-                      accentColor: Colors.blue.shade500,
+                      accentColor: AppTheme.insightProfessions,
                       items: _formatEntries(professionCounts),
                       onItemTap: (item) {
                         if (item.value != null) {
@@ -90,7 +91,7 @@ class InsightsScreen extends StatelessWidget {
                       title: 'Home District Highlights',
                       subtitle: 'Where our members call home',
                       icon: Icons.location_on_outlined,
-                      accentColor: Colors.blue.shade700,
+                      accentColor: AppTheme.insightDistricts,
                       items: _formatEntries(districtCounts),
                       onItemTap: (item) {
                         if (item.value != null) {
@@ -103,7 +104,7 @@ class InsightsScreen extends StatelessWidget {
                       title: 'Blood Group Distribution',
                       subtitle: 'Know who can help in emergencies',
                       icon: Icons.bloodtype,
-                      accentColor: Colors.blue.shade800,
+                      accentColor: AppTheme.insightBlood,
                       items: _formatEntries(bloodGroupCounts),
                       onItemTap: (item) {
                         if (item.value != null) {
@@ -474,12 +475,12 @@ class _NoticeCarousel extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.deepPurple.shade100,
+                    color: AppTheme.primaryLight,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.campaign_outlined,
-                    color: Colors.deepPurple,
+                    color: AppTheme.primaryColor,
                     size: 24,
                   ),
                 ),

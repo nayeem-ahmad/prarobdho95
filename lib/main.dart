@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'firebase_options.dart';
 import 'services/firebase_service.dart';
 import 'screens/home_screen.dart';
@@ -27,8 +26,8 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Prarobdho 95',
       theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: kIsWeb ? ThemeMode.light : ThemeMode.system, // Light for web, system for mobile
+      darkTheme: AppTheme.lightTheme,
+      themeMode: ThemeMode.light,
       home: const AuthWrapper(),
       routes: {
         '/home': (context) => const HomeScreen(),

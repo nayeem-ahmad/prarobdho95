@@ -4,6 +4,7 @@ import '../services/firebase_service.dart';
 import '../models/post.dart';
 import '../models/notice.dart';
 import '../services/notice_service.dart';
+import '../theme/app_theme.dart';
 
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
@@ -409,14 +410,14 @@ class _NoticeCard extends StatelessWidget {
       width: 260,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.purple.shade600, Colors.purple.shade400],
+          colors: [AppTheme.primaryColor, AppTheme.secondaryColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.purple.shade300.withOpacity(0.3),
+            color: AppTheme.primaryMedium.withOpacity(0.3),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),

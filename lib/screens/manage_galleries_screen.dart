@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/gallery.dart';
 import '../services/gallery_service.dart';
 import '../widgets/gallery_editor_dialog.dart';
+import '../theme/app_theme.dart';
 
 class ManageGalleriesScreen extends StatefulWidget {
   const ManageGalleriesScreen({super.key});
@@ -21,7 +22,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Memories'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Container(
@@ -30,7 +31,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.deepPurple.shade50,
+              AppTheme.primaryLighter,
               Colors.white,
             ],
           ),
@@ -95,7 +96,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showGalleryEditor(null),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         icon: const Icon(Icons.add),
         label: const Text('New Gallery'),
       ),
@@ -132,14 +133,14 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
             Container(
               height: 180,
               decoration: BoxDecoration(
-                color: Colors.deepPurple.shade100,
+                color: AppTheme.primaryLight,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Center(
                 child: Icon(
                   Icons.photo_library_outlined,
                   size: 64,
-                  color: Colors.deepPurple.shade300,
+                  color: AppTheme.primaryMedium,
                 ),
               ),
             ),
@@ -248,7 +249,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
                   icon: const Icon(Icons.edit, size: 18),
                   label: const Text('Edit'),
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.deepPurple.shade700,
+                    foregroundColor: AppTheme.primaryColor,
                   ),
                 ),
                 // Delete button

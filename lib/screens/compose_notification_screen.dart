@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
 import '../services/notification_service.dart';
 import '../services/firebase_service.dart';
+import '../theme/app_theme.dart';
 
 class ComposeNotificationScreen extends StatefulWidget {
   const ComposeNotificationScreen({super.key});
@@ -314,7 +315,7 @@ class _ComposeNotificationScreenState extends State<ComposeNotificationScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Send Notification'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Form(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
 import '../services/firebase_service.dart';
+import '../theme/app_theme.dart';
 
 class MediaViewerScreen extends StatefulWidget {
   final List<GalleryMedia> mediaList;
@@ -224,7 +225,7 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
           children: [
             CircleAvatar(
               radius: 20,
-              backgroundColor: Colors.deepPurple.shade300,
+              backgroundColor: AppTheme.primaryMedium,
               child: Text(
                 media.uploadedByName[0].toUpperCase(),
                 style: const TextStyle(

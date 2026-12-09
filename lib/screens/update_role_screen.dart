@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
+import '../theme/app_theme.dart';
 
 class UpdateRoleScreen extends StatefulWidget {
   const UpdateRoleScreen({super.key});
@@ -54,7 +55,7 @@ class _UpdateRoleScreenState extends State<UpdateRoleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Update User Role'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Padding(

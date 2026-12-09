@@ -7,6 +7,7 @@ import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
 import '../widgets/role_assignment_dialog.dart';
+import '../theme/app_theme.dart';
 
 class DirectoryScreen extends StatefulWidget {
   const DirectoryScreen({super.key});
@@ -670,7 +671,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.blue.shade50, Colors.white],
+          colors: [AppTheme.primaryLight, AppTheme.primaryLighter],
         ),
       ),
       child: Column(
@@ -679,20 +680,20 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: AppTheme.primaryLight,
               border: Border(
-                bottom: BorderSide(color: Colors.blue.shade100),
+                bottom: BorderSide(color: AppTheme.primaryColor.withValues(alpha: 0.18)),
               ),
             ),
             child: Row(
               children: [
-                Icon(Icons.insights, size: 20, color: Colors.blue.shade700),
+                Icon(Icons.insights, size: 20, color: AppTheme.primaryColor),
                 const SizedBox(width: 8),
-                Text(
+                const Text(
                   'Insights',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Colors.blue.shade700,
+                    color: AppTheme.primaryColor,
                   ),
                 ),
                 const Spacer(),
@@ -700,7 +701,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                   'Click to filter',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.blue.shade400,
+                    color: AppTheme.primaryColor.withValues(alpha: 0.65),
                   ),
                 ),
               ],
@@ -747,7 +748,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       _CollapsibleInsightsSection(
                         title: 'Groups',
                         icon: Icons.groups,
-                        accentColor: Colors.blue.shade600,
+                        accentColor: AppTheme.insightGroups,
                         items: _formatGroupItems(groupCounts),
                         activeValue: _selectedGroup,
                         initiallyExpanded: true,
@@ -765,7 +766,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       _CollapsibleInsightsSection(
                         title: 'Professions',
                         icon: Icons.work_outline,
-                        accentColor: Colors.green.shade600,
+                        accentColor: AppTheme.insightProfessions,
                         items: _formatInsightsItems(professionCounts),
                         activeValue: _selectedProfession,
                         initiallyExpanded: false,
@@ -783,7 +784,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       _CollapsibleInsightsSection(
                         title: 'Districts',
                         icon: Icons.location_on_outlined,
-                        accentColor: Colors.orange.shade600,
+                        accentColor: AppTheme.insightDistricts,
                         items: _formatInsightsItems(districtCounts),
                         activeValue: _selectedDistrict,
                         initiallyExpanded: false,
@@ -801,7 +802,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       _CollapsibleInsightsSection(
                         title: 'Blood Groups',
                         icon: Icons.bloodtype,
-                        accentColor: Colors.red.shade600,
+                        accentColor: AppTheme.insightBlood,
                         items: _formatInsightsItems(bloodGroupCounts),
                         activeValue: _selectedBloodGroup,
                         initiallyExpanded: false,
@@ -1024,7 +1025,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.deepPurple.shade700,
+                  color: AppTheme.primaryColor,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.1),

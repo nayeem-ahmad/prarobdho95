@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../utils/csv_importer.dart';
+import '../theme/app_theme.dart';
 
 class AdminImportScreen extends StatefulWidget {
   const AdminImportScreen({super.key});
@@ -73,7 +74,7 @@ class _AdminImportScreenState extends State<AdminImportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Import Members from CSV'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Container(

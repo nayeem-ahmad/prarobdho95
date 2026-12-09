@@ -7,6 +7,7 @@ import '../services/firebase_service.dart';
 import '../services/post_service.dart';
 import '../services/calling_service.dart';
 import '../constants/profile_constants.dart';
+import '../theme/app_theme.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -324,7 +325,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.userData['displayName']?.toString() ?? 'User Profile'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         actions: [
           if (canEdit && !_isEditing)

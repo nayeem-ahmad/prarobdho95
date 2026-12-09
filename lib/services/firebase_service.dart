@@ -15,9 +15,16 @@ class FirebaseService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final FirebaseStorage _storage = FirebaseStorage.instance;
 
-  // Set the web client ID after flutterfire configure / Google Cloud OAuth setup.
+  // Web OAuth client ID from google-services.json (client_type 3).
+  // Android needs this as serverClientId so Google Sign-In returns an ID token
+  // that Firebase Auth can accept.
+  static const String _webClientId =
+      '630327999300-r4p11s51mgqsokcsos608n2ovs6otlt2.apps.googleusercontent.com';
+
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: kIsWeb ? 'YOUR_WEB_CLIENT_ID.apps.googleusercontent.com' : null,
+    scopes: const ['email', 'profile'],
+    clientId: kIsWeb ? _webClientId : null,
+    serverClientId: _webClientId,
   );
 
   // Get current user
@@ -94,6 +101,11 @@ class FirebaseService {
         // Obtain the auth details from the request
         final GoogleSignInAuthentication googleAuth =
             await googleUser.authentication;
+
+        if (googleAuth.idToken == null) {
+          throw 'Google Sign-In did not return an ID token. '
+              'Confirm the Web client ID is registered in Firebase.';
+        }
 
         // Create a new credential
         final credential = GoogleAuthProvider.credential(

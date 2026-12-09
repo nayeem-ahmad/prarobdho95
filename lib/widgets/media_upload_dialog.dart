@@ -5,6 +5,7 @@ import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
 import '../services/firebase_service.dart';
 import '../utils/file_bytes_loader.dart';
+import '../theme/app_theme.dart';
 
 class MediaUploadDialog extends StatefulWidget {
   final Gallery gallery;
@@ -164,7 +165,7 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.deepPurple.shade700,
+                color: AppTheme.primaryColor,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Row(
@@ -238,7 +239,7 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                         return ListTile(
                           leading: Icon(
                             _isVideo(file) ? Icons.videocam : Icons.image,
-                            color: Colors.deepPurple,
+                            color: AppTheme.primaryColor,
                           ),
                           title: Text(
                             file.name,
@@ -270,7 +271,7 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                       LinearProgressIndicator(
                         value: _uploadProgress,
                         backgroundColor: Colors.grey.shade300,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.deepPurple.shade700),
+                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -309,7 +310,7 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                         : const Icon(Icons.upload),
                     label: Text(_isUploading ? 'Uploading...' : 'Upload'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple.shade700,
+                      backgroundColor: AppTheme.primaryColor,
                       foregroundColor: Colors.white,
                     ),
                   ),

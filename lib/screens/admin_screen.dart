@@ -7,6 +7,7 @@ import 'manage_notices_screen.dart';
 import 'manage_galleries_screen.dart';
 import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
+import '../theme/app_theme.dart';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
@@ -459,7 +460,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         children: [
                           Icon(
                             Icons.campaign_outlined,
-                            color: Colors.deepPurple.shade600,
+                            color: AppTheme.primaryColor,
                             size: 24,
                           ),
                           const SizedBox(width: 8),

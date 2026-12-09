@@ -10,6 +10,7 @@ import 'updates_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'create_post_screen.dart';
+import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,8 +20,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Web: 0=Directory, 1=Updates, 2=Insights, 3=Admin
-  // Mobile: 0=Updates, 1=Post, 2=Directory
+  // Web (admin): 0=Directory, 1=Updates, 2=Admin
+  // Web (member): 0=Directory
+  // Mobile (admin): 0=Updates, 1=Post, 2=Directory
+  // Mobile (member): 0=Directory
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _isLoading = true;
@@ -57,6 +60,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Mobile navigation screens
   List<Widget> _getMobileScreens() {
+    if (!_hasAdminAccess) {
+      return [DirectoryScreen(key: _directoryKey)];
+    }
     return [
       const UpdatesScreen(),
       const SizedBox(), // Placeholder for Post button (middle tab)
@@ -66,6 +72,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Web navigation screens
   Widget _getWebScreen() {
+    if (!_hasAdminAccess) {
+      return DirectoryScreen(key: _directoryKey);
+    }
     switch (_selectedIndex) {
       case 0:
         return DirectoryScreen(key: _directoryKey);
@@ -102,25 +111,28 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIcon: Icon(Icons.people),
         label: Text('Directory'),
       ),
-      const NavigationRailDestination(
+    ];
+
+    if (_hasAdminAccess) {
+      destinations.add(const NavigationRailDestination(
         icon: Icon(Icons.campaign_outlined),
         selectedIcon: Icon(Icons.campaign_rounded),
         label: Text('Updates'),
-      ),
-    ];
-    
-    if (_hasAdminAccess) {
+      ));
       destinations.add(const NavigationRailDestination(
         icon: Icon(Icons.admin_panel_settings_outlined),
         selectedIcon: Icon(Icons.admin_panel_settings),
         label: Text('Admin'),
       ));
     }
-    
+
     return destinations;
   }
 
   String _getAppBarTitle(bool isWeb) {
+    if (!_hasAdminAccess) {
+      return 'Directory';
+    }
     if (isWeb) {
       switch (_selectedIndex) {
         case 0: return 'Directory';
@@ -270,6 +282,20 @@ class _HomeScreenState extends State<HomeScreen> {
             });
           },
         ),
+        PopupMenuItem(
+          child: const Row(
+            children: [
+              Icon(Icons.logout, size: 20, color: Colors.red),
+              SizedBox(width: 12),
+              Text('Logout', style: TextStyle(color: Colors.red)),
+            ],
+          ),
+          onTap: () {
+            Future.delayed(Duration.zero, () {
+              _showLogoutConfirmation(context);
+            });
+          },
+        ),
       ],
     );
   }
@@ -314,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.deepPurple.shade700,
+              color: AppTheme.primaryColor,
             ),
             child: Row(
               children: [
@@ -341,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Text(
                               'P95',
                               style: TextStyle(
-                                color: Colors.deepPurple.shade700,
+                                color: AppTheme.primaryColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
                               ),
@@ -444,27 +470,28 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Row(
               children: [
-                // Navigation Rail
-                NavigationRail(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _onWebItemTapped,
-                  labelType: NavigationRailLabelType.all,
-                  trailing: Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 16.0),
-                        child: IconButton(
-                          icon: const Icon(Icons.logout, color: Colors.red),
-                          tooltip: 'Logout',
-                          onPressed: () => _showLogoutConfirmation(context),
+                if (_hasAdminAccess) ...[
+                  NavigationRail(
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: _onWebItemTapped,
+                    labelType: NavigationRailLabelType.all,
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 16.0),
+                          child: IconButton(
+                            icon: const Icon(Icons.logout, color: Colors.red),
+                            tooltip: 'Logout',
+                            onPressed: () => _showLogoutConfirmation(context),
+                          ),
                         ),
                       ),
                     ),
+                    destinations: _getWebNavDestinations(),
                   ),
-                  destinations: _getWebNavDestinations(),
-                ),
-                const VerticalDivider(thickness: 1, width: 1),
+                  const VerticalDivider(thickness: 1, width: 1),
+                ],
                 // Page content with title
                 Expanded(
                   child: Column(
@@ -483,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Icon(
                               _getPageIcon(),
-                              color: Colors.deepPurple.shade700,
+                              color: AppTheme.primaryColor,
                               size: 24,
                             ),
                             const SizedBox(width: 12),
@@ -492,7 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.deepPurple.shade700,
+                                color: AppTheme.primaryColor,
                               ),
                             ),
                           ],
@@ -514,11 +541,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   IconData _getPageIcon() {
+    if (!_hasAdminAccess) {
+      return Icons.people;
+    }
     switch (_selectedIndex) {
       case 0: return Icons.people;
       case 1: return Icons.campaign_rounded;
-      case 2: return Icons.insights;
-      case 3: return Icons.admin_panel_settings;
+      case 2: return Icons.admin_panel_settings;
       default: return Icons.home;
     }
   }
@@ -605,16 +634,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: screens[_selectedIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _onMobileItemTapped,
-        destinations: navItems.map((item) {
-          return NavigationDestination(
-            icon: item.icon,
-            label: item.label!,
-          );
-        }).toList(),
-      ),
+      bottomNavigationBar: _hasAdminAccess
+          ? NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _onMobileItemTapped,
+              destinations: navItems.map((item) {
+                return NavigationDestination(
+                  icon: item.icon,
+                  label: item.label!,
+                );
+              }).toList(),
+            )
+          : null,
     );
   }
 
@@ -702,46 +733,47 @@ class _HomeScreenState extends State<HomeScreen> {
             });
           },
         ),
-        PopupMenuItem(
-          child: const Row(
-            children: [
-              Icon(Icons.insights, size: 20),
-              SizedBox(width: 12),
-              Text('Insights'),
-            ],
-          ),
-          onTap: () {
-            Future.delayed(Duration.zero, () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => InsightsScreen(
-                    onGroupSelected: (group) {
-                      Navigator.pop(context);
-                      setState(() => _selectedIndex = 2);
-                      _directoryKey.currentState?.applyGroupFilter(group);
-                    },
-                    onProfessionSelected: (profession) {
-                      Navigator.pop(context);
-                      setState(() => _selectedIndex = 2);
-                      _directoryKey.currentState?.applyProfessionFilter(profession);
-                    },
-                    onDistrictSelected: (district) {
-                      Navigator.pop(context);
-                      setState(() => _selectedIndex = 2);
-                      _directoryKey.currentState?.applyDistrictFilter(district);
-                    },
-                    onBloodGroupSelected: (bloodGroup) {
-                      Navigator.pop(context);
-                      setState(() => _selectedIndex = 2);
-                      _directoryKey.currentState?.applyBloodGroupFilter(bloodGroup);
-                    },
+        if (_hasAdminAccess)
+          PopupMenuItem(
+            child: const Row(
+              children: [
+                Icon(Icons.insights, size: 20),
+                SizedBox(width: 12),
+                Text('Insights'),
+              ],
+            ),
+            onTap: () {
+              Future.delayed(Duration.zero, () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => InsightsScreen(
+                      onGroupSelected: (group) {
+                        Navigator.pop(context);
+                        setState(() => _selectedIndex = 2);
+                        _directoryKey.currentState?.applyGroupFilter(group);
+                      },
+                      onProfessionSelected: (profession) {
+                        Navigator.pop(context);
+                        setState(() => _selectedIndex = 2);
+                        _directoryKey.currentState?.applyProfessionFilter(profession);
+                      },
+                      onDistrictSelected: (district) {
+                        Navigator.pop(context);
+                        setState(() => _selectedIndex = 2);
+                        _directoryKey.currentState?.applyDistrictFilter(district);
+                      },
+                      onBloodGroupSelected: (bloodGroup) {
+                        Navigator.pop(context);
+                        setState(() => _selectedIndex = 2);
+                        _directoryKey.currentState?.applyBloodGroupFilter(bloodGroup);
+                      },
+                    ),
                   ),
-                ),
-              );
-            });
-          },
-        ),
+                );
+              });
+            },
+          ),
         if (_hasAdminAccess)
           PopupMenuItem(
             child: const Row(

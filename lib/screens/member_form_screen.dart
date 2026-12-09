@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/post_service.dart';
 import '../constants/profile_constants.dart';
+import '../theme/app_theme.dart';
 
 class MemberFormScreen extends StatefulWidget {
   final String? userId; // null for new member, non-null for editing
@@ -334,7 +335,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.userId == null ? 'Add Member' : 'Edit Member'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: Container(

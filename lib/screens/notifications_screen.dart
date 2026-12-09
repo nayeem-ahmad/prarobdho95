@@ -5,6 +5,7 @@ import '../services/notification_service.dart';
 import '../services/firebase_service.dart';
 import '../services/post_service.dart';
 import 'comments_screen.dart';
+import '../theme/app_theme.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -282,7 +283,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     switch (type) {
       case NotificationType.announcement:
         icon = Icons.campaign;
-        color = Colors.deepPurple;
+        color = AppTheme.primaryColor;
         break;
       case NotificationType.event:
         icon = Icons.event;
@@ -456,7 +457,7 @@ class _NotificationCard extends StatelessWidget {
     switch (type) {
       case NotificationType.announcement:
         icon = Icons.campaign;
-        color = Colors.deepPurple;
+        color = AppTheme.primaryColor;
         break;
       case NotificationType.event:
         icon = Icons.event;

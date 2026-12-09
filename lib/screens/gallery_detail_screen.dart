@@ -4,6 +4,7 @@ import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
 import '../widgets/media_upload_dialog.dart';
 import 'media_viewer_screen.dart';
+import '../theme/app_theme.dart';
 
 class GalleryDetailScreen extends StatelessWidget {
   final Gallery gallery;
@@ -24,7 +25,7 @@ class GalleryDetailScreen extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 250,
             pinned: true,
-            backgroundColor: Colors.deepPurple.shade700,
+            backgroundColor: AppTheme.primaryColor,
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
                 gallery.title,
@@ -48,7 +49,7 @@ class GalleryDetailScreen extends StatelessWidget {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
                         return Container(
-                          color: Colors.deepPurple.shade300,
+                          color: AppTheme.primaryMedium,
                           child: const Icon(
                             Icons.photo_library,
                             size: 80,
@@ -59,7 +60,7 @@ class GalleryDetailScreen extends StatelessWidget {
                     )
                   else
                     Container(
-                      color: Colors.deepPurple.shade300,
+                      color: AppTheme.primaryMedium,
                       child: const Icon(
                         Icons.photo_library,
                         size: 80,
@@ -130,14 +131,14 @@ class GalleryDetailScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.photo, size: 18, color: Colors.deepPurple.shade700),
+                      Icon(Icons.photo, size: 18, color: AppTheme.primaryColor),
                       const SizedBox(width: 8),
                       Text(
                         '${gallery.mediaCount} Photos & Videos',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.deepPurple.shade700,
+                          color: AppTheme.primaryColor,
                         ),
                       ),
                     ],
@@ -231,7 +232,7 @@ class GalleryDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showUploadDialog(context),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         icon: const Icon(Icons.add_a_photo),
         label: const Text('Add Photos'),
       ),

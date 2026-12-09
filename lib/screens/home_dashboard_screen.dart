@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/notice.dart';
 import '../services/firebase_service.dart';
 import '../services/notice_service.dart';
+import '../theme/app_theme.dart';
 
 class HomeDashboardScreen extends StatelessWidget {
   final void Function(String group)? onGroupSelected;
@@ -234,12 +235,12 @@ class _NoticeCarousel extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.deepPurple.shade100,
+                    color: AppTheme.primaryLight,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     Icons.campaign_outlined,
-                    color: Colors.deepPurple,
+                    color: AppTheme.primaryColor,
                     size: 24,
                   ),
                 ),

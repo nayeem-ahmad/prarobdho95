@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 import '../services/phone_auth_service.dart';
 import 'home_screen.dart';
+import '../theme/app_theme.dart';
 
 class PhoneVerificationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -227,7 +228,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Verify Phone Number'),
-        backgroundColor: Colors.deepPurple.shade700,
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
@@ -242,7 +243,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               Icon(
                 Icons.phone_android,
                 size: 80,
-                color: Colors.deepPurple.shade700,
+                color: AppTheme.primaryColor,
               ),
               const SizedBox(height: 32),
               
@@ -269,7 +270,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 widget.phoneNumber,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.deepPurple.shade700,
+                  color: AppTheme.primaryColor,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -301,7 +302,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: Colors.deepPurple.shade700,
+                            color: AppTheme.primaryColor,
                             width: 2,
                           ),
                         ),
@@ -326,7 +327,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _verifyCode,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepPurple.shade700,
+                    backgroundColor: AppTheme.primaryColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -374,7 +375,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                             : Text(
                                 'Resend Code',
                                 style: TextStyle(
-                                  color: Colors.deepPurple.shade700,
+                                  color: AppTheme.primaryColor,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
                                 ),

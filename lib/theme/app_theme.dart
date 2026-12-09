@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Define brand colors to match Insights screen
-  static final Color primaryColor = Colors.deepPurple.shade700; // Deep Purple
-  static const Color secondaryColor = Color.fromARGB(255, 58, 179, 248); // Light Blue
+  // Clay terracotta — muted, earthy light theme
+  static const Color primaryColor = Color(0xFF9A3412);
+  static const Color secondaryColor = Color(0xFFC2410C);
+  static const Color primaryLight = Color(0xFFF3E0D4);
+  static const Color primaryLighter = Color(0xFFF7F3EE);
+  static const Color primaryMedium = Color(0xFFC2410C);
+
+  // Earth accents for Insights sections
+  static const Color insightGroups = Color(0xFF9A3412);
+  static const Color insightProfessions = Color(0xFF6B5B3E);
+  static const Color insightDistricts = Color(0xFFC2410C);
+  static const Color insightBlood = Color(0xFF8B2E2E);
 
   // Light Theme
   static ThemeData lightTheme = ThemeData(
@@ -12,7 +21,11 @@ class AppTheme {
       seedColor: primaryColor,
       secondary: secondaryColor,
       brightness: Brightness.light,
+    ).copyWith(
+      primary: primaryColor,
+      secondary: secondaryColor,
     ),
+    scaffoldBackgroundColor: primaryLighter,
     
     // Card Theme
     cardTheme: const CardThemeData(

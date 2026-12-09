@@ -2,18 +2,24 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>630327999300-gvkgcqln8gc9hh9it029vhihljun08ef.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.630327999300-gvkgcqln8gc9hh9it029vhihljun08ef</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>630327999300-04bf0timnnh4g9k061674il1hc2s5ie3.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
-	<string>YOUR_IOS_API_KEY</string>
+	<string>AIzaSyCF5xK9gEysVZb0ewpzicJTqHZ-wcPaRUk</string>
 	<key>GCM_SENDER_ID</key>
-	<string>YOUR_MESSAGING_SENDER_ID</string>
+	<string>630327999300</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.nayeemahmad.prarobdho95</string>
 	<key>PROJECT_ID</key>
-	<string>prarobdho95</string>
+	<string>prarobdho-95</string>
 	<key>STORAGE_BUCKET</key>
-	<string>prarobdho95.firebasestorage.app</string>
+	<string>prarobdho-95.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>YOUR_IOS_APP_ID</string>
+	<string>1:630327999300:ios:913c1ddd931929a7da3511</string>
 </dict>
 </plist>

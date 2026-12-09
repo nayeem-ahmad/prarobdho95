@@ -5,10 +5,6 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
-///
-/// Replace these placeholders by running:
-///   dart pub global activate flutterfire_cli
-///   flutterfire configure
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
@@ -36,46 +32,52 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'YOUR_WEB_API_KEY',
-    appId: 'YOUR_WEB_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'prarobdho95',
-    authDomain: 'prarobdho95.firebaseapp.com',
-    storageBucket: 'prarobdho95.firebasestorage.app',
+    apiKey: 'AIzaSyBwZuVuoYBFypXZOJrg-0S6kDpowhTH7Os',
+    appId: '1:630327999300:web:88460ede9a7b88a7da3511',
+    messagingSenderId: '630327999300',
+    projectId: 'prarobdho-95',
+    authDomain: 'prarobdho-95.firebaseapp.com',
+    storageBucket: 'prarobdho-95.firebasestorage.app',
+    measurementId: 'G-NL1EN2XQLC',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'YOUR_ANDROID_API_KEY',
-    appId: 'YOUR_ANDROID_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'prarobdho95',
-    storageBucket: 'prarobdho95.firebasestorage.app',
+    apiKey: 'AIzaSyBIOurEan8yBx6NIFaF9fg1Cj9EbSxYQiE',
+    appId: '1:630327999300:android:a179f4f1766896b4da3511',
+    messagingSenderId: '630327999300',
+    projectId: 'prarobdho-95',
+    storageBucket: 'prarobdho-95.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'YOUR_IOS_API_KEY',
-    appId: 'YOUR_IOS_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'prarobdho95',
-    storageBucket: 'prarobdho95.firebasestorage.app',
+    apiKey: 'AIzaSyCF5xK9gEysVZb0ewpzicJTqHZ-wcPaRUk',
+    appId: '1:630327999300:ios:913c1ddd931929a7da3511',
+    messagingSenderId: '630327999300',
+    projectId: 'prarobdho-95',
+    storageBucket: 'prarobdho-95.firebasestorage.app',
     iosBundleId: 'com.nayeemahmad.prarobdho95',
+    iosClientId:
+        '630327999300-gvkgcqln8gc9hh9it029vhihljun08ef.apps.googleusercontent.com',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'YOUR_MACOS_API_KEY',
-    appId: 'YOUR_MACOS_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'prarobdho95',
-    storageBucket: 'prarobdho95.firebasestorage.app',
+    apiKey: 'AIzaSyCF5xK9gEysVZb0ewpzicJTqHZ-wcPaRUk',
+    appId: '1:630327999300:ios:913c1ddd931929a7da3511',
+    messagingSenderId: '630327999300',
+    projectId: 'prarobdho-95',
+    storageBucket: 'prarobdho-95.firebasestorage.app',
     iosBundleId: 'com.nayeemahmad.prarobdho95',
+    iosClientId:
+        '630327999300-gvkgcqln8gc9hh9it029vhihljun08ef.apps.googleusercontent.com',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'YOUR_WINDOWS_API_KEY',
-    appId: 'YOUR_WINDOWS_APP_ID',
-    messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-    projectId: 'prarobdho95',
-    authDomain: 'prarobdho95.firebaseapp.com',
-    storageBucket: 'prarobdho95.firebasestorage.app',
+    apiKey: 'AIzaSyBwZuVuoYBFypXZOJrg-0S6kDpowhTH7Os',
+    appId: '1:630327999300:web:88460ede9a7b88a7da3511',
+    messagingSenderId: '630327999300',
+    projectId: 'prarobdho-95',
+    authDomain: 'prarobdho-95.firebaseapp.com',
+    storageBucket: 'prarobdho-95.firebasestorage.app',
+    measurementId: 'G-NL1EN2XQLC',
   );
 }

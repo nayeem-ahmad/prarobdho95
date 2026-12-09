@@ -45,6 +45,19 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.630327999300-gvkgcqln8gc9hh9it029vhihljun08ef</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>630327999300-gvkgcqln8gc9hh9it029vhihljun08ef.apps.googleusercontent.com</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Prarobdho 95 needs access to your camera for video calls</string>
 	<key>NSMicrophoneUsageDescription</key>

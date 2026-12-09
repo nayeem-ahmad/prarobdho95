@@ -32,8 +32,12 @@ echo "${BLUE}║       Prarobdho 95 Release Script             ║${NC}"
 echo "${BLUE}╚════════════════════════════════════════╝${NC}"
 echo ""
 
-# Google Drive file ID for the shared "latest" APK.
-# Set DRIVE_FILE_ID in your environment before uploading.
+# Firebase App Distribution
+FIREBASE_PROJECT="${FIREBASE_PROJECT:-prarobdho-95}"
+ANDROID_APP_ID="${ANDROID_APP_ID:-1:630327999300:android:a179f4f1766896b4da3511}"
+FIREBASE_TESTER_GROUP="${FIREBASE_TESTER_GROUP:-internal}"
+
+# Optional Google Drive file ID for a stable "latest" APK link.
 DRIVE_FILE_ID="${DRIVE_FILE_ID:-}"
 
 UPLOAD_TO_DRIVE=false
@@ -114,6 +118,20 @@ echo "${YELLOW}► Preparing APK for upload...${NC}"
 mkdir -p releases
 cp "build/app/outputs/flutter-apk/app-release.apk" "releases/${APK_NAME}"
 echo "${GREEN}✓ APK copied to releases/${APK_NAME}${NC}"
+
+echo ""
+echo "${YELLOW}► Uploading to Firebase App Distribution...${NC}"
+if ! command -v firebase &> /dev/null; then
+    echo "${RED}Error: firebase CLI is not installed.${NC}"
+    echo "Install it with: ${YELLOW}npm install -g firebase-tools${NC}"
+    exit 1
+fi
+firebase appdistribution:distribute "releases/${APK_NAME}" \
+    --project "$FIREBASE_PROJECT" \
+    --app "$ANDROID_APP_ID" \
+    --groups "$FIREBASE_TESTER_GROUP" \
+    --release-notes "v${CURRENT_VERSION}"
+echo "${GREEN}✓ Distributed via Firebase App Distribution${NC}"
 
 if [ "$UPLOAD_TO_DRIVE" = true ]; then
     echo ""
