@@ -40,14 +40,10 @@ service cloud.firestore {
       // Admins can create any user document (for CSV import and member management)
       allow create: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
       
-      // Users can ALWAYS read their own data (no admin check needed for own data)
-      // Admins can read all user data
-      allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin();
-      
-      // Allow admins to list/query all users (needed for notifications and member management)
-      // Allow ANYONE (including unauthenticated) to query users by email or phoneNumber 
-      // with a limit of 1 (for authentication checks during sign-in)
-      allow list: if isAdmin() || isGroupAdmin() || request.query.limit == 1;
+      // Signed-in members can view the alumni directory (list + profile get).
+      // Unauthenticated sign-in lookups may query a single user by email/phone/studentId.
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() || request.query.limit == 1;
       
       // Users can update their own data
       // Allow updating role if user email is nayeem.ahmad@gmail.com (TEMPORARY)
