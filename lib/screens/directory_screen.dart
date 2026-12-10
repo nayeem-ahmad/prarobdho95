@@ -3,9 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../models/user_role.dart';
+import '../utils/directory_columns.dart';
 import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
+import '../widgets/directory_web_table.dart';
 import '../widgets/role_assignment_dialog.dart';
 import '../theme/app_theme.dart';
 
@@ -20,7 +22,9 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   static const List<String> _groupOptions = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _tableHScroll = ScrollController();
   String _searchQuery = '';
+  Set<String> _visibleColumns = DirectoryColumns.defaultVisibleIds;
   String? _selectedGroup; // null means "All"
   String? _selectedProfession;
   String? _selectedDistrict;
@@ -43,6 +47,31 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   void initState() {
     super.initState();
     _checkAdminAccess();
+    _loadVisibleColumns();
+  }
+
+  Future<void> _loadVisibleColumns() async {
+    final ids = await DirectoryColumnPrefs.load();
+    if (!mounted) return;
+    setState(() {
+      _visibleColumns = ids;
+    });
+  }
+
+  Future<void> _toggleVisibleColumn(String id) async {
+    final next = DirectoryColumns.toggle(_visibleColumns, id);
+    setState(() {
+      _visibleColumns = next;
+    });
+    await DirectoryColumnPrefs.save(next);
+  }
+
+  Future<void> _showAllColumns() async {
+    final next = DirectoryColumns.defaultVisibleIds;
+    setState(() {
+      _visibleColumns = next;
+    });
+    await DirectoryColumnPrefs.save(next);
   }
 
   Future<void> _checkAdminAccess() async {
@@ -61,6 +90,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _tableHScroll.dispose();
     super.dispose();
   }
 
@@ -413,6 +443,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
             ),
           ),
           const SizedBox(width: 8),
+          DirectoryColumnPickerButton(
+            visibleColumnIds: _visibleColumns,
+            onToggle: _toggleVisibleColumn,
+            onShowAll: _showAllColumns,
+          ),
+          const SizedBox(width: 8),
           // Filter button beside search
           Container(
             decoration: BoxDecoration(
@@ -549,119 +585,26 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           children: [
             _buildCountBadge(filteredUsers.length),
             Expanded(
-              child: _buildWebDataTable(filteredUsers),
+              child: DirectoryWebTable(
+                users: filteredUsers
+                    .map(
+                      (doc) => (
+                        id: doc.id,
+                        data: doc.data() as Map<String, dynamic>,
+                      ),
+                    )
+                    .toList(),
+                visibleColumnIds: _visibleColumns,
+                selectedUserId: _selectedUserId,
+                horizontalController: _tableHScroll,
+                onView: _selectUser,
+                onEdit: (userId, userData) =>
+                    _selectUser(userId, userData, editMode: true),
+              ),
             ),
           ],
         );
       },
-    );
-  }
-
-  Widget _buildWebDataTable(List<QueryDocumentSnapshot> users) {
-    return Column(
-      children: [
-        // Header row
-        Container(
-          color: Colors.grey.shade100,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(flex: 2, child: Text('ID', style: TextStyle(fontWeight: FontWeight.bold))),
-              Expanded(flex: 4, child: Text('Name', style: TextStyle(fontWeight: FontWeight.bold))),
-              Expanded(flex: 2, child: Text('Nickname', style: TextStyle(fontWeight: FontWeight.bold))),
-              Expanded(flex: 4, child: Text('Email', style: TextStyle(fontWeight: FontWeight.bold))),
-              Expanded(flex: 3, child: Text('Mobile', style: TextStyle(fontWeight: FontWeight.bold))),
-              const SizedBox(width: 80, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center)),
-            ],
-          ),
-        ),
-        // Data rows
-        Expanded(
-          child: ListView.builder(
-            itemCount: users.length,
-            itemBuilder: (context, index) {
-              final doc = users[index];
-              final userData = doc.data() as Map<String, dynamic>;
-              final userId = doc.id;
-              final isSelected = userId == _selectedUserId;
-              final displayName = userData['displayName'] ?? 'No Name';
-              final studentId = userData['studentId'] ?? '-';
-              final nickName = userData['nickName'] ?? '-';
-              final email = userData['email'] ?? '-';
-              final phoneNumber = userData['phoneNumber'] ?? '-';
-
-              return Container(
-                color: isSelected ? Colors.blue.shade50 : (index.isEven ? Colors.white : Colors.grey.shade50),
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        studentId,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        nickName,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        email,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        phoneNumber,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    // Action buttons
-                    SizedBox(
-                      width: 80,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton(
-                            icon: Icon(Icons.visibility, size: 18, color: Colors.blue.shade600),
-                            onPressed: () => _selectUser(userId, userData),
-                            tooltip: 'View details',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.edit, size: 18, color: Colors.green.shade600),
-                            onPressed: () => _selectUser(userId, userData, editMode: true),
-                            tooltip: 'Edit member',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 
