@@ -1,7 +1,7 @@
 name: prarobdho95
 description: "Prarobdho 95 - University batch alumni network."
 publish_to: 'none'
-version: 0.2.0
+version: 0.3.0
 
 environment:
   sdk: ^3.9.2
@@ -19,7 +19,9 @@ dependencies:
   image_cropper: ^8.0.2
   csv: ^6.0.0
   file_picker: ^10.3.7
-  zego_uikit_prebuilt_call: ^4.20.2
+  livekit_client: ">=2.5.0 <2.12.0"
+  permission_handler: ^12.0.0
+  http: ^1.5.0
 
 dev_dependencies:
   flutter_test:

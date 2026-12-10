@@ -1,114 +1,67 @@
-# ZEGOCLOUD Calling Feature Setup Guide
+# Meet71 calling
 
-## Overview
-This branch adds voice and video calling functionality to the Prarobdho 95 app using ZEGOCLOUD UIKit.
+Voice and video calls between members use Meet71's LiveKit server for media.
+This app handles ringing, accept/decline, and the in-call UI.
 
-## Features Added
-- ✅ One-on-one voice calls
-- ✅ One-on-one video calls
-- ✅ Call buttons in user profile screens
-- ✅ Android and iOS permissions configured
+## What members see
 
-## Setup Instructions
+On another member's profile: **Voice Call** and **Video Call**.
+The other person gets an incoming-call screen if the app is open, and an FCM
+banner if it is in the background. 45 seconds with no answer is a missed call.
 
-### 1. Get ZEGOCLOUD Credentials
+## Setup (once)
 
-1. Go to [ZEGOCLOUD Console](https://console.zegocloud.com/)
-2. Sign up or log in
-3. Create a new project
-4. Go to Project Management > My Projects
-5. Copy your **App ID** (a number) and **App Sign** (a long string)
+### 1. Deploy Meet71 with the Prarobdho token API
 
-### 2. Update Credentials in Code
+Meet71 now has `POST /api/prarobdho/token` (Firebase ID token from this app)
+and `POST /api/internal/livekit-token` (service key, for Cloud Functions).
+Push Meet71 to `main` so `https://meet.erp71.com/api/prarobdho/token` is live.
 
-Open `lib/services/calling_service.dart` and update:
+Firestore rules and indexes for `calls` are already deployed.
 
-```dart
-static const int appID = YOUR_APP_ID_HERE; // Replace with your actual App ID
-static const String appSign = 'YOUR_APP_SIGN_HERE'; // Replace with your actual App Sign
+### 2. Optional: FCM when the app is in the background
+
+Foreground ringing uses Firestore and works without Cloud Functions. Background
+banners need `notifyIncomingCall`, which requires the Firebase project to be on
+Blaze, then:
+
+```bash
+firebase deploy --only functions --project prarobdho-95
 ```
 
-### 3. Test the Feature
+### 3. Test
 
-1. Build and run the app on two devices or use device + emulator
-2. Login with different accounts on each device
-3. Navigate to Directory > View a user's profile
-4. You'll see "Voice Call" and "Video Call" buttons below the user's name
-5. Click either button to initiate a call
+1. Sign in as two different members on two devices.
+2. Open a profile → Voice Call or Video Call.
+3. The other device should ring. Accept to join the Meet71 room.
 
-## Files Modified
+## Files
 
-### New Files
-- `lib/services/calling_service.dart` - Calling service wrapper for ZEGOCLOUD
+- `lib/models/call.dart` — call document
+- `lib/services/calling_service.dart` — Firestore ringing + token fetch
+- `lib/screens/call_screen.dart` — LiveKit in-call UI
+- `lib/screens/incoming_call_screen.dart`
+- `lib/widgets/call_listener.dart` — incoming calls while signed in
+- `functions/index.js` — optional `notifyIncomingCall` (needs Blaze)
+- Meet71 `app/api/prarobdho/token/route.ts` — Firebase ID token → LiveKit JWT
+- Meet71 `app/api/internal/livekit-token/route.ts` — service-key mint for other 71 apps
 
-### Modified Files
-- `pubspec.yaml` - Added ZEGOCLOUD dependencies
-- `lib/screens/user_detail_screen.dart` - Added call buttons
-- `android/app/src/main/AndroidManifest.xml` - Added Android permissions
-- `ios/Runner/Info.plist` - Added iOS permissions
+## Permissions
 
-## Dependencies Added
-- `zego_uikit_prebuilt_call: ^4.20.2` - ZEGOCLOUD calling UIKit
-- `file_picker: ^10.3.7` - Updated for compatibility
-
-## How It Works
-
-1. When a user clicks a call button, `CallingService.makeCall()` is invoked
-2. A unique call ID is generated: `{callerID}_{targetID}_{timestamp}`
-3. The app navigates to `ZegoUIKitPrebuiltCall` screen
-4. Both users are connected in the same call using the call ID
-5. Call UI includes mute, speaker, camera controls automatically
-6. When one user leaves, the other is automatically navigated back
-
-## Testing Considerations
-
-- **Real devices recommended**: Audio/video features work best on real devices
-- **Network required**: Calls require internet connection
-- **Permissions**: First call will request camera/microphone permissions
-- **Call invitation**: Current implementation is a direct call (no ring/invitation UI)
-
-## Future Enhancements (Optional)
-
-- [ ] Add call invitation/ringing UI using `zego_uikit_signaling_plugin`
-- [ ] Add call history tracking in Firestore
-- [ ] Add group calling support
-- [ ] Add push notifications for incoming calls
-- [ ] Add call recording feature
-- [ ] Add screen sharing
-
-## Permissions Summary
-
-### Android
-- CAMERA - For video calls
-- RECORD_AUDIO - For voice/video calls
-- INTERNET - For network connectivity
-- BLUETOOTH - For wireless audio devices
-- ACCESS_WIFI_STATE, ACCESS_NETWORK_STATE - For network status
-
-### iOS
-- NSCameraUsageDescription - For video calls
-- NSMicrophoneUsageDescription - For voice/video calls
+Android: camera, microphone, bluetooth, network.
+iOS: camera, microphone, background audio.
 
 ## Troubleshooting
 
-### "Invalid App ID or App Sign"
-- Double-check credentials in `calling_service.dart`
-- Ensure no extra spaces or quotes
+**"Sign in to Prarobdho 95 first"** / 401 — Meet71 could not verify the Firebase
+ID token (wrong project, or Meet71 is not deployed yet).
 
-### Camera/Microphone not working
-- Check app has permissions in device settings
-- Test on real device (emulator camera may not work)
+**"Could not start the Meet71 call (404)"** — Meet71 production does not yet
+have `POST /api/prarobdho/token`. Push Meet71 to `main` and wait for the
+deploy, then retry.
 
-### Call not connecting
-- Ensure both users use different user IDs
-- Check internet connection on both devices
-- Verify ZEGOCLOUD project is active in console
+**"Could not start the Meet71 call"** — LiveKit keys or `NEXT_PUBLIC_LIVEKIT_URL`
+are missing on Meet71.
 
-### Build errors
-- Run `flutter clean && flutter pub get`
-- Check all permissions are added correctly
-
-## Resources
-- [ZEGOCLOUD Documentation](https://docs.zegocloud.com/)
-- [Flutter UIKit Prebuilt Call](https://pub.dev/packages/zego_uikit_prebuilt_call)
-- [ZEGOCLOUD Console](https://console.zegocloud.com/)
+**No ring on the other phone** — that member needs the app open or an FCM token
+saved (granted notification permission after sign-in).

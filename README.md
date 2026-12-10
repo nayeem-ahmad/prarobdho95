@@ -9,7 +9,7 @@ Forked from [ndc95](https://github.com/nayeem-ahmad/ndc95) and rebranded for thi
 - Flutter 3.9+
 - Firebase Auth, Firestore, Storage, Cloud Messaging, Cloud Functions
 - Google Sign-In
-- ZEGOCLOUD for voice/video calls
+- Meet71 (LiveKit) for voice/video calls
 
 ## Package
 
@@ -62,6 +62,10 @@ firebase appdistribution:testers:add --file firebase/testers.txt --group-alias i
 ```
 
 Set `DRIVE_FILE_ID` if you also want the script to update a Google Drive file.
+
+## Calling
+
+Voice and video calls use Meet71's LiveKit server. Ringing lives in this app (Firestore). See [CALLING_FEATURE.md](CALLING_FEATURE.md).
 
 ## License
 

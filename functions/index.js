@@ -250,3 +250,150 @@ exports.sendTestVerificationEmail = functions.https.onCall(
       };
     },
 );
+
+function cfg(path) {
+  try {
+    return path.split(".").reduce((o, k) => (o ? o[k] : undefined), functions.config());
+  } catch (e) {
+    return undefined;
+  }
+}
+
+function appIdentity(uid) {
+  return `prarobdho:${String(uid).replace(/[^A-Za-z0-9_-]/g, "_")}`;
+}
+
+async function mintCallToken({room, identity, name}) {
+  const meetUrl = (process.env.MEET71_URL || cfg("meet71.url") ||
+      "https://meet.erp71.com").replace(/\/+$/, "");
+  const meetKey = process.env.MEET71_ERP71_SECRET || cfg("meet71.secret");
+  if (meetKey) {
+    const res = await fetch(`${meetUrl}/api/internal/livekit-token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Meet71-Service-Key": meetKey,
+      },
+      body: JSON.stringify({room, identity, name}),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new functions.https.HttpsError(
+          "unavailable",
+          (body.error && body.error.message) || "Meet71 token failed",
+      );
+    }
+    const data = body.data || body;
+    if (!data.token || !data.url) {
+      throw new functions.https.HttpsError(
+          "internal",
+          "Meet71 token response was incomplete",
+      );
+    }
+    return {token: data.token, url: data.url};
+  }
+
+  const apiKey = process.env.LIVEKIT_API_KEY || cfg("meet71.api_key");
+  const apiSecret = process.env.LIVEKIT_API_SECRET || cfg("meet71.api_secret");
+  const url = process.env.LIVEKIT_URL || cfg("meet71.livekit_url");
+  if (!apiKey || !apiSecret || !url) {
+    throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Calling is not configured. Set meet71.secret or LiveKit keys.",
+    );
+  }
+  const {AccessToken} = require("livekit-server-sdk");
+  const at = new AccessToken(apiKey, apiSecret, {
+    identity,
+    name: String(name).slice(0, 40),
+    ttl: "4h",
+  });
+  at.addGrant({
+    room,
+    roomJoin: true,
+    canPublish: true,
+    canSubscribe: true,
+    canPublishData: true,
+    canUpdateOwnMetadata: true,
+  });
+  return {token: await at.toJwt(), url};
+}
+
+/**
+ * Mint a Meet71 LiveKit join token for a ringing or accepted 1:1 call.
+ */
+exports.getCallToken = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Sign in to join a call",
+    );
+  }
+  const callId = data && data.callId;
+  if (!callId || typeof callId !== "string") {
+    throw new functions.https.HttpsError(
+        "invalid-argument",
+        "callId is required",
+    );
+  }
+
+  const snap = await admin.firestore().collection("calls").doc(callId).get();
+  if (!snap.exists) {
+    throw new functions.https.HttpsError("not-found", "Call not found");
+  }
+  const call = snap.data();
+  const uid = context.auth.uid;
+  if (uid !== call.callerId && uid !== call.calleeId) {
+    throw new functions.https.HttpsError(
+        "permission-denied",
+        "You are not on this call",
+    );
+  }
+  if (call.status !== "ringing" && call.status !== "accepted") {
+    throw new functions.https.HttpsError(
+        "failed-precondition",
+        "This call is no longer active",
+    );
+  }
+
+  const name = uid === call.callerId ? call.callerName : call.calleeName;
+  return mintCallToken({
+    room: call.room || `prarobdho-${callId}`,
+    identity: appIdentity(uid),
+    name: name || "Member",
+  });
+});
+
+/**
+ * Ring the callee's device when a new call is created.
+ */
+exports.notifyIncomingCall = functions.firestore
+    .document("calls/{callId}")
+    .onCreate(async (snap) => {
+      const call = snap.data();
+      if (!call || call.status !== "ringing") return null;
+      const callee = await admin.firestore()
+          .collection("users").doc(call.calleeId).get();
+      const token = callee.data() && callee.data().fcmToken;
+      if (!token) {
+        console.log("No FCM token for callee", call.calleeId);
+        return null;
+      }
+      const video = call.mode === "video";
+      await admin.messaging().send({
+        token,
+        notification: {
+          title: video ? "Incoming video call" : "Incoming voice call",
+          body: call.callerName || "A batchmate",
+        },
+        data: {
+          type: "incoming_call",
+          callId: snap.id,
+        },
+        android: {priority: "high"},
+        apns: {
+          payload: {aps: {sound: "default", contentAvailable: true}},
+        },
+      });
+      return null;
+    });

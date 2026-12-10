@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/call_listener.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -815,23 +816,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
+    final Widget child;
     if (_isLoading) {
-      return Scaffold(
+      child = Scaffold(
         body: Center(
           child: CircularProgressIndicator(
             color: colorScheme.primary,
           ),
         ),
       );
+    } else if (ResponsiveUtils.useWebLayout(context)) {
+      child = _buildWebLayout(context);
+    } else {
+      child = _buildMobileLayout(context);
     }
 
-    // Use web layout with NavigationRail for wide screens
-    if (ResponsiveUtils.useWebLayout(context)) {
-      return _buildWebLayout(context);
-    }
-    
-    // Use mobile layout with bottom navigation
-    return _buildMobileLayout(context);
+    return CallListener(child: child);
   }
 }

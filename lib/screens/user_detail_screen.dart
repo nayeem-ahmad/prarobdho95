@@ -141,6 +141,11 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return widget.userId == FirebaseService.currentUser?.uid;
   }
 
+  String _callName() {
+    final name = (widget.userData['displayName'] as String?)?.trim() ?? '';
+    return name.isEmpty ? 'Member' : name;
+  }
+
   Future<void> _selectDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -519,48 +524,53 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             ),
                           ),
                         ),
-                      // Call buttons (only show if not viewing own profile)
                       if (!_isCurrentUser())
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              // Voice Call Button
                               ElevatedButton.icon(
                                 onPressed: () {
-                                  CallingService.makeCall(
+                                  CallingService.startCall(
                                     context: context,
-                                    targetUserID: widget.userId,
-                                    targetUserName: widget.userData['displayName'] ?? 'User',
-                                    isVideoCall: false,
+                                    targetUserId: widget.userId,
+                                    targetUserName: _callName(),
+                                    targetPhotoUrl: widget.userData['photoUrl'] as String?,
+                                    isVideo: false,
                                   );
                                 },
                                 icon: const Icon(Icons.call, size: 20),
                                 label: const Text('Voice Call'),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
+                                  backgroundColor: const Color(0xFF15803D),
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 12,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              // Video Call Button
                               ElevatedButton.icon(
                                 onPressed: () {
-                                  CallingService.makeCall(
+                                  CallingService.startCall(
                                     context: context,
-                                    targetUserID: widget.userId,
-                                    targetUserName: widget.userData['displayName'] ?? 'User',
-                                    isVideoCall: true,
+                                    targetUserId: widget.userId,
+                                    targetUserName: _callName(),
+                                    targetPhotoUrl: widget.userData['photoUrl'] as String?,
+                                    isVideo: true,
                                   );
                                 },
                                 icon: const Icon(Icons.videocam, size: 20),
                                 label: const Text('Video Call'),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blue,
+                                  backgroundColor: AppTheme.primaryColor,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 12,
+                                  ),
                                 ),
                               ),
                             ],

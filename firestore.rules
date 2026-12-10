@@ -207,6 +207,24 @@ service cloud.firestore {
       allow create: if isAuthenticated() && getUserRole() in ['admin', 'superAdmin', 'superadmin'];
     }
     
+    // 1:1 voice/video calls (Meet71 LiveKit + this app's ringing)
+    match /calls/{callId} {
+      allow create: if isAuthenticated()
+                    && request.auth.uid == request.resource.data.callerId
+                    && request.resource.data.calleeId is string
+                    && request.resource.data.callerId != request.resource.data.calleeId
+                    && request.resource.data.status == 'ringing'
+                    && request.resource.data.mode in ['voice', 'video'];
+
+      allow read: if isAuthenticated()
+                  && (request.auth.uid == resource.data.callerId
+                      || request.auth.uid == resource.data.calleeId);
+
+      allow update: if isAuthenticated()
+                    && (request.auth.uid == resource.data.callerId
+                        || request.auth.uid == resource.data.calleeId);
+    }
+
     // Default rule: deny all access not explicitly allowed
     match /{document=**} {
       allow read, write: if false;

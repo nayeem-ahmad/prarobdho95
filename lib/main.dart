@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'firebase_options.dart';
+import 'app_navigator.dart';
 import 'services/firebase_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/admin_import_screen.dart';
@@ -14,6 +16,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await LiveKitClient.initialize();
   runApp(const MainApp());
 }
 
@@ -24,6 +27,7 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: AppNavigator.key,
       title: 'Prarobdho 95',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.lightTheme,
