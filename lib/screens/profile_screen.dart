@@ -21,18 +21,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _dobController = TextEditingController();
   String? _selectedBloodGroup;
   String? _selectedHomeDistrict;
+  String? _selectedCurrentDistrict;
+  String? _selectedCountry = ProfileConstants.defaultCountry;
+  String? _selectedDepartment;
   
   // Contact Information
   final _phoneController = TextEditingController();
   final _altPhoneController = TextEditingController();
   final _addressController = TextEditingController();
+  final _currentDistrictController = TextEditingController();
   final _residentialAreaController = TextEditingController();
   
   // Academic Information
   final _studentIdController = TextEditingController();
-  final _registrationIdController = TextEditingController();
-  final _graduationSubjectController = TextEditingController();
-  final _graduationInstitutionController = TextEditingController();
   
   // Professional Information
   final _professionController = TextEditingController();
@@ -66,13 +67,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _phoneController.dispose();
     _altPhoneController.dispose();
     _addressController.dispose();
+    _currentDistrictController.dispose();
     _residentialAreaController.dispose();
     
     // Academic Information
     _studentIdController.dispose();
-    _registrationIdController.dispose();
-    _graduationSubjectController.dispose();
-    _graduationInstitutionController.dispose();
     
     // Professional Information
     _professionController.dispose();
@@ -103,6 +102,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _dobController.text = data['dateOfBirth'] ?? '';
             _selectedBloodGroup = _normalizeBloodGroup(data['bloodGroup']);
             _selectedHomeDistrict = data['homeDistrict'];
+            _selectedDepartment = ProfileConstants.departmentFrom(data);
+            _selectedCountry = ProfileConstants.countryOrDefault(data['country']?.toString());
+            final currentDistrict = (data['currentDistrict'] ?? '').toString();
+            if (ProfileConstants.isBangladesh(_selectedCountry)) {
+              _selectedCurrentDistrict = currentDistrict.isEmpty ? null : currentDistrict;
+              _currentDistrictController.text = '';
+            } else {
+              _selectedCurrentDistrict = null;
+              _currentDistrictController.text = currentDistrict;
+            }
             
             // Contact Information
             _phoneController.text = data['phoneNumber'] ?? '';
@@ -112,9 +121,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             
             // Academic Information
             _studentIdController.text = data['studentId'] ?? '';
-            _registrationIdController.text = data['registrationId'] ?? '';
-            _graduationSubjectController.text = data['graduationSubject'] ?? '';
-            _graduationInstitutionController.text = data['graduationInstitution'] ?? '';
             
             // Professional Information
             _professionController.text = data['profession'] ?? '';
@@ -160,6 +166,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     };
     
     return bloodGroupMap[value] ?? value;
+  }
+
+  void _onCountryChanged(String? value) {
+    setState(() {
+      final wasBangladesh = ProfileConstants.isBangladesh(_selectedCountry);
+      final isBangladesh = ProfileConstants.isBangladesh(value);
+      if (wasBangladesh && !isBangladesh) {
+        _currentDistrictController.text = _selectedCurrentDistrict ?? '';
+        _selectedCurrentDistrict = null;
+      } else if (!wasBangladesh && isBangladesh) {
+        final text = _currentDistrictController.text.trim();
+        _selectedCurrentDistrict =
+            ProfileConstants.districts.contains(text) ? text : null;
+        _currentDistrictController.text = '';
+      }
+      _selectedCountry = ProfileConstants.countryOrDefault(value);
+    });
   }
 
   Future<void> _pickAndCropImage(ImageSource source) async {
@@ -332,13 +355,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'phoneNumber': _phoneController.text.trim(),
             'altPhoneNumber': _altPhoneController.text.trim(),
             'address': _addressController.text.trim(),
+            'currentDistrict': ProfileConstants.currentDistrictForSave(
+                  country: _selectedCountry,
+                  selectedDistrict: _selectedCurrentDistrict,
+                  freeTextDistrict: _currentDistrictController.text,
+                ) ??
+                '',
+            'country': ProfileConstants.countryOrDefault(_selectedCountry),
             'residentialArea': _residentialAreaController.text.trim(),
             
             // Academic Information
             'studentId': _studentIdController.text.trim(),
-            'registrationId': _registrationIdController.text.trim(),
-            'graduationSubject': _graduationSubjectController.text.trim(),
-            'graduationInstitution': _graduationInstitutionController.text.trim(),
+            'department': _selectedDepartment ?? '',
             
             // Professional Information
             'profession': _professionController.text.trim(),
@@ -566,6 +594,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     maxLines: 3,
                   ),
                   const SizedBox(height: 16),
+                  _buildDropdownField(
+                    label: 'Country',
+                    icon: Icons.public,
+                    value: _selectedCountry,
+                    items: ProfileConstants.countries,
+                    hint: 'Select country',
+                    onChanged: _onCountryChanged,
+                  ),
+                  const SizedBox(height: 16),
+                  if (ProfileConstants.isBangladesh(_selectedCountry))
+                    _buildDropdownField(
+                      label: 'Current District',
+                      icon: Icons.map_outlined,
+                      value: _selectedCurrentDistrict,
+                      items: ProfileConstants.districts,
+                      hint: 'Select current district',
+                      onChanged: (value) =>
+                          setState(() => _selectedCurrentDistrict = value),
+                    )
+                  else
+                    _buildTextField(
+                      controller: _currentDistrictController,
+                      label: 'Current District / City',
+                      icon: Icons.map_outlined,
+                      hint: 'Enter your current city or district',
+                    ),
+                  const SizedBox(height: 16),
                   _buildTextField(
                     controller: _residentialAreaController,
                     label: 'Residential Area (Optional)',
@@ -587,25 +642,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     hint: 'Enter your student ID',
                   ),
                   const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _registrationIdController,
-                    label: 'Registration ID (Optional)',
-                    icon: Icons.numbers,
-                    hint: 'Enter registration ID',
-                  ),
-                  const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _graduationSubjectController,
-                    label: 'Graduation Subject (Optional)',
+                  _buildDropdownField(
+                    label: 'Department',
                     icon: Icons.school,
-                    hint: 'e.g., Economics, Physics, etc.',
-                  ),
-                  const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _graduationInstitutionController,
-                    label: 'Graduation Institution (Optional)',
-                    icon: Icons.account_balance,
-                    hint: 'e.g., Dhaka University',
+                    value: _selectedDepartment,
+                    items: ProfileConstants.departments,
+                    hint: 'Select department',
+                    onChanged: (value) =>
+                        setState(() => _selectedDepartment = value),
                   ),
                 ],
               ),
@@ -829,6 +873,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }).toList(),
       onChanged: onChanged,
       isExpanded: true,
+      menuMaxHeight: 360,
     );
   }
 

@@ -75,9 +75,36 @@ void main() {
     );
   });
 
-  test('dept comes from group, then student id, then graduation subject', () {
+  test('fills missing caller facts from the member profile', () {
+    final call = CallSession.fromFirestore('c1', {
+      'callerId': 'a',
+      'callerName': 'Ada',
+      'calleeId': 'b',
+      'calleeName': 'Bea',
+      'mode': 'voice',
+      'status': 'ringing',
+    });
+    expect(call.callerFacts, isEmpty);
+    expect(
+      call
+          .factsWithProfile({
+            'studentId': '953016',
+            'group': '3',
+            'profession': 'Doctor',
+          })
+          .map((f) => '${f.label}: ${f.value}')
+          .toList(),
+      ['Student ID: 953016', 'Dept: 3', 'Profession: Doctor'],
+    );
+  });
+
+  test('dept comes from group, then student id, then department', () {
     expect(CallSession.deptFromProfile({'group': '4'}), '4');
     expect(CallSession.deptFromProfile({'studentId': '953016'}), '3');
+    expect(
+      CallSession.deptFromProfile({'department': 'CSE'}),
+      'CSE',
+    );
     expect(
       CallSession.deptFromProfile({'graduationSubject': 'Economics'}),
       'Economics',

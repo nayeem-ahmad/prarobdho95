@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../constants/profile_constants.dart';
 import '../services/firebase_service.dart';
 
 class CsvImporter {
@@ -118,6 +119,7 @@ class CsvImporter {
       'dateOfBirth': _parseDate(_getValue(7)),
       'profession': _getValue(8),
       'professionalDetails': _getValue(9),
+      'department': ProfileConstants.matchDepartment(_getValue(10)) ?? '',
       'graduationSubject': _getValue(10),
       'graduationInstitution': _getValue(11),
       'phoneNumber': _parsePhone(_getValue(12)),

@@ -134,7 +134,7 @@ class FirebaseService {
         // Existing user found, connect by creating profile under UID
         final existingDoc = existingUserQuery.docs.first;
         final existingData = existingDoc.data();
-        print('✅ Found existing user: ${existingData['displayName']} (${existingData['registrationId'] ?? 'no reg ID'})');
+        print('✅ Found existing user: ${existingData['displayName']} (${existingData['studentId'] ?? 'no student ID'})');
 
         // Create/update profile under the Firebase UID
         await _firestore.collection('users').doc(user.uid).set({

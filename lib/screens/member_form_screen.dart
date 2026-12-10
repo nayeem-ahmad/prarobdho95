@@ -31,10 +31,9 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   late TextEditingController _phoneController;
   late TextEditingController _altPhoneController;
   late TextEditingController _addressController;
+  late TextEditingController _currentDistrictController;
   late TextEditingController _residentialAreaController;
   late TextEditingController _studentIdController;
-  late TextEditingController _graduationSubjectController;
-  late TextEditingController _graduationInstitutionController;
   late TextEditingController _professionController;
   late TextEditingController _professionalDetailsController;
   late TextEditingController _companyController;
@@ -43,6 +42,9 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
 
   String? _selectedBloodGroup;
   String? _selectedHomeDistrict;
+  String? _selectedCurrentDistrict;
+  String? _selectedCountry;
+  String? _selectedDepartment;
   String? _selectedPoloSize;
   
   bool get _isEditMode => widget.userId != null;
@@ -82,10 +84,9 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     _phoneController = TextEditingController(text: widget.userData?['phoneNumber'] ?? '');
     _altPhoneController = TextEditingController(text: widget.userData?['alternatePhone'] ?? '');
     _addressController = TextEditingController(text: widget.userData?['address'] ?? '');
+    _currentDistrictController = TextEditingController();
     _residentialAreaController = TextEditingController(text: widget.userData?['residentialArea'] ?? '');
     _studentIdController = TextEditingController(text: widget.userData?['studentId'] ?? '');
-    _graduationSubjectController = TextEditingController(text: widget.userData?['graduationSubject'] ?? '');
-    _graduationInstitutionController = TextEditingController(text: widget.userData?['graduationInstitution'] ?? '');
     _professionController = TextEditingController(text: widget.userData?['profession'] ?? '');
     _professionalDetailsController = TextEditingController(text: widget.userData?['professionalDetails'] ?? '');
     _companyController = TextEditingController(text: widget.userData?['company'] ?? '');
@@ -95,6 +96,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     // Normalize blood group from old format (O+ve) to new format (O+)
     _selectedBloodGroup = _normalizeBloodGroup(widget.userData?['bloodGroup']);
     _selectedHomeDistrict = widget.userData?['homeDistrict'];
+    _selectedDepartment = ProfileConstants.departmentFrom(widget.userData);
+    _selectedCountry = ProfileConstants.countryOrDefault(widget.userData?['country']?.toString());
+    final currentDistrict = (widget.userData?['currentDistrict'] ?? '').toString();
+    if (ProfileConstants.isBangladesh(_selectedCountry)) {
+      _selectedCurrentDistrict = currentDistrict.isEmpty ? null : currentDistrict;
+    } else {
+      _currentDistrictController.text = currentDistrict;
+    }
     _selectedPoloSize = widget.userData?['poloSize'];
     
     _originalEmail = widget.userData?['email'] ?? '';
@@ -110,16 +119,32 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     _phoneController.dispose();
     _altPhoneController.dispose();
     _addressController.dispose();
+    _currentDistrictController.dispose();
     _residentialAreaController.dispose();
     _studentIdController.dispose();
-    _graduationSubjectController.dispose();
-    _graduationInstitutionController.dispose();
     _professionController.dispose();
     _professionalDetailsController.dispose();
     _companyController.dispose();
     _workLocationController.dispose();
     _linkedInController.dispose();
     super.dispose();
+  }
+
+  void _onCountryChanged(String? value) {
+    setState(() {
+      final wasBangladesh = ProfileConstants.isBangladesh(_selectedCountry);
+      final isBangladesh = ProfileConstants.isBangladesh(value);
+      if (wasBangladesh && !isBangladesh) {
+        _currentDistrictController.text = _selectedCurrentDistrict ?? '';
+        _selectedCurrentDistrict = null;
+      } else if (!wasBangladesh && isBangladesh) {
+        final text = _currentDistrictController.text.trim();
+        _selectedCurrentDistrict =
+            ProfileConstants.districts.contains(text) ? text : null;
+        _currentDistrictController.text = '';
+      }
+      _selectedCountry = ProfileConstants.countryOrDefault(value);
+    });
   }
 
   // Helper method to extract group from student ID (3rd digit)
@@ -232,10 +257,16 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
         'phoneNumber': _phoneController.text.trim(),
         'alternatePhone': _altPhoneController.text.trim(),
         'address': _addressController.text.trim(),
+        'currentDistrict': ProfileConstants.currentDistrictForSave(
+              country: _selectedCountry,
+              selectedDistrict: _selectedCurrentDistrict,
+              freeTextDistrict: _currentDistrictController.text,
+            ) ??
+            '',
+        'country': ProfileConstants.countryOrDefault(_selectedCountry),
         'residentialArea': _residentialAreaController.text.trim(),
         'studentId': studentId,
-        'graduationSubject': _graduationSubjectController.text.trim(),
-        'graduationInstitution': _graduationInstitutionController.text.trim(),
+        'department': _selectedDepartment ?? '',
         'profession': _professionController.text.trim(),
         'professionalDetails': _professionalDetailsController.text.trim(),
         'company': _companyController.text.trim(),
@@ -470,10 +501,39 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               
               _buildTextField(
                 controller: _addressController,
-                label: 'Address',
+                label: 'Current Address',
                 icon: Icons.location_on,
                 maxLines: 2,
               ),
+              const SizedBox(height: 12),
+
+              _buildDropdownField(
+                value: _selectedCountry,
+                items: ProfileConstants.countries,
+                label: 'Country',
+                icon: Icons.public,
+                onChanged: _onCountryChanged,
+              ),
+              const SizedBox(height: 12),
+
+              if (ProfileConstants.isBangladesh(_selectedCountry))
+                _buildDropdownField(
+                  value: _selectedCurrentDistrict,
+                  items: ProfileConstants.districts,
+                  label: 'Current District',
+                  icon: Icons.map_outlined,
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedCurrentDistrict = value;
+                    });
+                  },
+                )
+              else
+                _buildTextField(
+                  controller: _currentDistrictController,
+                  label: 'Current District / City',
+                  icon: Icons.map_outlined,
+                ),
               const SizedBox(height: 12),
               
               _buildTextField(
@@ -488,17 +548,16 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               _buildSectionHeader('Education', Icons.school),
               const SizedBox(height: 12),
               
-              _buildTextField(
-                controller: _graduationSubjectController,
-                label: 'Graduation Subject',
-                icon: Icons.subject,
-              ),
-              const SizedBox(height: 12),
-              
-              _buildTextField(
-                controller: _graduationInstitutionController,
-                label: 'Graduation Institution',
-                icon: Icons.account_balance,
+              _buildDropdownField(
+                value: _selectedDepartment,
+                items: ProfileConstants.departments,
+                label: 'Department',
+                icon: Icons.school,
+                onChanged: (value) {
+                  setState(() {
+                    _selectedDepartment = value;
+                  });
+                },
               ),
               
               const SizedBox(height: 24),
@@ -665,6 +724,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               ))
           .toList(),
       onChanged: onChanged,
+      isExpanded: true,
+      menuMaxHeight: 360,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),

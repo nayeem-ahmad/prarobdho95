@@ -52,15 +52,19 @@ class CallSession {
   bool get isActive =>
       status == CallStatus.ringing || status == CallStatus.accepted;
 
-  List<CallFact> get callerFacts {
-    final facts = <CallFact>[];
-    final studentId = nonEmpty(callerStudentId);
-    final dept = nonEmpty(callerDept);
-    final profession = nonEmpty(callerProfession);
-    if (studentId != null) facts.add(CallFact('Student ID', studentId));
-    if (dept != null) facts.add(CallFact('Dept', dept));
-    if (profession != null) facts.add(CallFact('Profession', profession));
-    return facts;
+  List<CallFact> get callerFacts => factsWithProfile();
+
+  List<CallFact> factsWithProfile([Map<String, dynamic>? profile]) {
+    final studentId =
+        nonEmpty(callerStudentId) ?? nonEmpty(profile?['studentId']);
+    final dept = nonEmpty(callerDept) ?? deptFromProfile(profile);
+    final profession =
+        nonEmpty(callerProfession) ?? nonEmpty(profile?['profession']);
+    return [
+      if (studentId != null) CallFact('Student ID', studentId),
+      if (dept != null) CallFact('Dept', dept),
+      if (profession != null) CallFact('Profession', profession),
+    ];
   }
 
   static String? nonEmpty(dynamic value) {
@@ -78,7 +82,7 @@ class CallSession {
     if (studentId != null && studentId.length >= 3) {
       return studentId.substring(2, 3);
     }
-    return nonEmpty(data['graduationSubject']);
+    return nonEmpty(data['department']) ?? nonEmpty(data['graduationSubject']);
   }
 
   static String roomFor(String callId) => 'prarobdho-$callId';

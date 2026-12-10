@@ -135,13 +135,7 @@ class CallingService {
       return;
     }
 
-    Map<String, dynamic>? profile;
-    try {
-      final snap = await FirebaseService.getUserProfile(user.uid);
-      profile = snap.data() as Map<String, dynamic>?;
-    } catch (e) {
-      debugPrint('Caller profile lookup failed: $e');
-    }
+    final profile = await loadMemberProfile(user.uid);
 
     final callRef = _calls.doc();
     final session = CallSession(
@@ -171,6 +165,53 @@ class CallingService {
         builder: (_) => CallScreen(callId: callRef.id, isCaller: true),
       ),
     );
+  }
+
+  /// Directory profile for a member. Prefers `users/{uid}`, then a richer
+  /// record with the same email (CSV imports keep studentId on that doc).
+  static Future<Map<String, dynamic>?> loadMemberProfile(String uid) async {
+    try {
+      final snap = await FirebaseService.getUserProfile(uid);
+      final data = snap.data() as Map<String, dynamic>?;
+      if (CallSession.nonEmpty(data?['studentId']) != null &&
+          CallSession.nonEmpty(data?['profession']) != null) {
+        return data;
+      }
+      final email = CallSession.nonEmpty(data?['email']);
+      if (email == null) return data;
+      final emails = {email, email.toLowerCase()};
+      Map<String, dynamic>? best = data;
+      var bestScore = _profileScore(data);
+      for (final candidateEmail in emails) {
+        final matches = await FirebaseService.firestore
+            .collection('users')
+            .where('email', isEqualTo: candidateEmail)
+            .limit(5)
+            .get();
+        for (final doc in matches.docs) {
+          final candidate = doc.data();
+          final score = _profileScore(candidate);
+          if (score > bestScore) {
+            best = candidate;
+            bestScore = score;
+          }
+        }
+      }
+      return best;
+    } catch (e) {
+      debugPrint('Member profile lookup failed: $e');
+      return null;
+    }
+  }
+
+  static int _profileScore(Map<String, dynamic>? data) {
+    if (data == null) return 0;
+    var score = 0;
+    if (CallSession.nonEmpty(data['studentId']) != null) score += 4;
+    if (CallSession.deptFromProfile(data) != null) score += 2;
+    if (CallSession.nonEmpty(data['profession']) != null) score += 2;
+    if (CallSession.nonEmpty(data['photoUrl']) != null) score += 1;
+    return score;
   }
 
   static String _memberName(String? value) {

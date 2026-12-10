@@ -39,10 +39,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   late TextEditingController _phoneController;
   late TextEditingController _altPhoneController;
   late TextEditingController _addressController;
+  late TextEditingController _currentDistrictController;
   late TextEditingController _residentialAreaController;
   late TextEditingController _studentIdController;
-  late TextEditingController _graduationSubjectController;
-  late TextEditingController _graduationInstitutionController;
   late TextEditingController _professionController;
   late TextEditingController _professionalDetailsController;
   late TextEditingController _companyController;
@@ -51,6 +50,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   
   String? _selectedBloodGroup;
   String? _selectedHomeDistrict;
+  String? _selectedCurrentDistrict;
+  String? _selectedCountry;
+  String? _selectedDepartment;
   String? _selectedPoloSize;
   String? _currentPhotoUrl;
 
@@ -67,10 +69,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _phoneController = TextEditingController(text: widget.userData['phoneNumber'] ?? '');
     _altPhoneController = TextEditingController(text: widget.userData['alternatePhone'] ?? '');
     _addressController = TextEditingController(text: widget.userData['address'] ?? '');
+    _currentDistrictController = TextEditingController();
     _residentialAreaController = TextEditingController(text: widget.userData['residentialArea'] ?? '');
     _studentIdController = TextEditingController(text: widget.userData['studentId'] ?? '');
-    _graduationSubjectController = TextEditingController(text: widget.userData['graduationSubject'] ?? '');
-    _graduationInstitutionController = TextEditingController(text: widget.userData['graduationInstitution'] ?? '');
     _professionController = TextEditingController(text: widget.userData['profession'] ?? '');
     _professionalDetailsController = TextEditingController(text: widget.userData['professionalDetails'] ?? '');
     _companyController = TextEditingController(text: widget.userData['company'] ?? '');
@@ -80,6 +81,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     // Normalize blood group data (convert old formats like "0+ve" to "O+")
     _selectedBloodGroup = _normalizeBloodGroup(widget.userData['bloodGroup']);
     _selectedHomeDistrict = widget.userData['homeDistrict'];
+    _selectedDepartment = ProfileConstants.departmentFrom(widget.userData);
+    _selectedCountry = ProfileConstants.countryOrDefault(widget.userData['country']?.toString());
+    final currentDistrict = (widget.userData['currentDistrict'] ?? '').toString();
+    if (ProfileConstants.isBangladesh(_selectedCountry)) {
+      _selectedCurrentDistrict = currentDistrict.isEmpty ? null : currentDistrict;
+    } else {
+      _currentDistrictController.text = currentDistrict;
+    }
     _selectedPoloSize = widget.userData['poloSize'];
     _currentPhotoUrl = widget.userData['photoUrl'];
   }
@@ -105,6 +114,23 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return null;  // Invalid blood group, will show as "Not specified"
   }
   
+  void _onCountryChanged(String? value) {
+    setState(() {
+      final wasBangladesh = ProfileConstants.isBangladesh(_selectedCountry);
+      final isBangladesh = ProfileConstants.isBangladesh(value);
+      if (wasBangladesh && !isBangladesh) {
+        _currentDistrictController.text = _selectedCurrentDistrict ?? '';
+        _selectedCurrentDistrict = null;
+      } else if (!wasBangladesh && isBangladesh) {
+        final text = _currentDistrictController.text.trim();
+        _selectedCurrentDistrict =
+            ProfileConstants.districts.contains(text) ? text : null;
+        _currentDistrictController.text = '';
+      }
+      _selectedCountry = ProfileConstants.countryOrDefault(value);
+    });
+  }
+
   // Helper method to extract group from student ID (3rd digit)
   String _getGroupFromStudentId(String? studentId) {
     if (studentId == null || studentId.length < 3) {
@@ -120,10 +146,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _phoneController.dispose();
     _altPhoneController.dispose();
     _addressController.dispose();
+    _currentDistrictController.dispose();
     _residentialAreaController.dispose();
     _studentIdController.dispose();
-    _graduationSubjectController.dispose();
-    _graduationInstitutionController.dispose();
     _professionController.dispose();
     _professionalDetailsController.dispose();
     _companyController.dispose();
@@ -261,11 +286,17 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         'phoneNumber': _phoneController.text.trim(),
         'alternatePhone': _altPhoneController.text.trim(),
         'address': _addressController.text.trim(),
+        'currentDistrict': ProfileConstants.currentDistrictForSave(
+              country: _selectedCountry,
+              selectedDistrict: _selectedCurrentDistrict,
+              freeTextDistrict: _currentDistrictController.text,
+            ) ??
+            '',
+        'country': ProfileConstants.countryOrDefault(_selectedCountry),
         'residentialArea': _residentialAreaController.text.trim(),
         'studentId': studentId,
         'group': _getGroupFromStudentId(studentId),
-        'graduationSubject': _graduationSubjectController.text.trim(),
-        'graduationInstitution': _graduationInstitutionController.text.trim(),
+        'department': _selectedDepartment ?? '',
         'profession': _professionController.text.trim(),
         'professionalDetails': _professionalDetailsController.text.trim(),
         'company': _companyController.text.trim(),
@@ -604,7 +635,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   [
                     _buildTextField('Mobile Number', _phoneController, Icons.phone),
                     _buildTextField('Alternate Phone', _altPhoneController, Icons.phone_android),
-                    _buildTextField('Address', _addressController, Icons.location_on, maxLines: 2),
+                    _buildTextField('Current Address', _addressController, Icons.location_on, maxLines: 2),
+                    _buildDropdownField('Country', _selectedCountry, ProfileConstants.countries, _onCountryChanged, Icons.public),
+                    if (ProfileConstants.isBangladesh(_selectedCountry))
+                      _buildDropdownField('Current District', _selectedCurrentDistrict, ProfileConstants.districts, (value) {
+                        setState(() => _selectedCurrentDistrict = value);
+                      }, Icons.map_outlined)
+                    else
+                      _buildTextField('Current District / City', _currentDistrictController, Icons.map_outlined),
                     _buildTextField('Residential Area', _residentialAreaController, Icons.location_city),
                   ],
                 ),
@@ -616,8 +654,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   [
                     _buildTextField('Student ID', _studentIdController, Icons.badge),
                     _buildReadOnlyField('Group', _getGroupFromStudentId(_studentIdController.text), Icons.group),
-                    _buildTextField('Graduation Subject', _graduationSubjectController, Icons.menu_book),
-                    _buildTextField('Graduation Institution', _graduationInstitutionController, Icons.account_balance),
+                    _buildDropdownField('Department', _selectedDepartment, ProfileConstants.departments, (value) {
+                      setState(() => _selectedDepartment = value);
+                    }, Icons.school),
                   ],
                 ),
 
@@ -808,6 +847,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           ...items.map((item) => DropdownMenuItem<String>(value: item, child: Text(item))),
         ],
         onChanged: _isEditing ? onChanged : null,
+        isExpanded: true,
+        menuMaxHeight: 360,
       ),
     );
   }

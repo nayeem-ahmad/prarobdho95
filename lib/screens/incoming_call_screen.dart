@@ -18,6 +18,8 @@ class IncomingCallScreen extends StatefulWidget {
 class _IncomingCallScreenState extends State<IncomingCallScreen> {
   StreamSubscription<CallSession?>? _sub;
   CallSession? _call;
+  Map<String, dynamic>? _callerProfile;
+  String? _profileCallerId;
   bool _acting = false;
   bool _handedOff = false;
 
@@ -32,7 +34,16 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
         return;
       }
       setState(() => _call = call);
+      _loadCallerProfile(call.callerId);
     });
+  }
+
+  Future<void> _loadCallerProfile(String callerId) async {
+    if (callerId.isEmpty || _profileCallerId == callerId) return;
+    _profileCallerId = callerId;
+    final profile = await CallingService.loadMemberProfile(callerId);
+    if (!mounted) return;
+    setState(() => _callerProfile = profile);
   }
 
   @override
@@ -80,9 +91,13 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   @override
   Widget build(BuildContext context) {
     final call = _call;
-    final name = call?.callerName ?? 'Member';
-    final photo = call?.callerPhotoUrl;
+    final name = CallSession.nonEmpty(_callerProfile?['displayName']) ??
+        call?.callerName ??
+        'Member';
+    final photo = CallSession.nonEmpty(call?.callerPhotoUrl) ??
+        CallSession.nonEmpty(_callerProfile?['photoUrl']);
     final video = call?.mode == CallMode.video;
+    final facts = call?.factsWithProfile(_callerProfile) ?? const <CallFact>[];
 
     return Scaffold(
       backgroundColor: const Color(0xFF1A1440),
@@ -118,7 +133,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              ...?call?.callerFacts.map(
+              ...facts.map(
                 (fact) => Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
