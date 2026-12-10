@@ -23,6 +23,9 @@ class CallScreen extends StatefulWidget {
 class _CallScreenState extends State<CallScreen> {
   StreamSubscription<CallSession?>? _sub;
   Timer? _ringTimer;
+  Timer? _durationTimer;
+  DateTime? _connectedAt;
+  Duration _elapsed = Duration.zero;
   CallSession? _call;
   Room? _room;
   bool _connecting = false;
@@ -50,7 +53,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _onCall(CallSession? call) {
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     if (call == null) {
       _leave(pop: true);
       return;
@@ -99,6 +102,7 @@ class _CallScreenState extends State<CallScreen> {
         _connecting = false;
         _camOn = video;
       });
+      _maybeStartDurationClock();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -109,7 +113,22 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _onRoom() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _maybeStartDurationClock();
+    setState(() {});
+  }
+
+  void _maybeStartDurationClock() {
+    if (_connectedAt != null || !_connected) return;
+    if (_room == null || _room!.remoteParticipants.isEmpty) return;
+    _connectedAt = DateTime.now();
+    _elapsed = Duration.zero;
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _connectedAt == null) return;
+      setState(() {
+        _elapsed = DateTime.now().difference(_connectedAt!);
+      });
+    });
   }
 
   Future<void> _toggleMic() async {
@@ -133,17 +152,24 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   Future<void> _hangUp() async {
+    if (_leaving) return;
     final status = _call?.status == CallStatus.ringing
         ? (widget.isCaller ? CallStatus.cancelled : CallStatus.declined)
         : CallStatus.ended;
-    await CallingService.setStatus(widget.callId, status);
-    await _leave(pop: true);
+    final leave = _leave(pop: true);
+    try {
+      await CallingService.setStatus(widget.callId, status);
+    } catch (e) {
+      debugPrint('Hangup status failed: $e');
+    }
+    await leave;
   }
 
   Future<void> _leave({required bool pop, Duration? delay}) async {
     if (_leaving) return;
     _leaving = true;
     _ringTimer?.cancel();
+    _durationTimer?.cancel();
     final room = _room;
     _room = null;
     if (room != null) {
@@ -153,13 +179,16 @@ class _CallScreenState extends State<CallScreen> {
     }
     CallingService.isInCall = false;
     if (delay != null) await Future<void>.delayed(delay);
-    if (pop && mounted) Navigator.of(context).maybePop();
+    // PopScope(canPop: false) makes maybePop() a no-op, which left the
+    // screen stuck on "Call ended". pop() still dismisses this route.
+    if (pop && mounted) Navigator.of(context).pop();
   }
 
   @override
   void dispose() {
     _sub?.cancel();
     _ringTimer?.cancel();
+    _durationTimer?.cancel();
     final room = _room;
     if (room != null) {
       room.removeListener(_onRoom);
@@ -196,7 +225,8 @@ class _CallScreenState extends State<CallScreen> {
       case CallStatus.ringing:
         return widget.isCaller ? 'Calling…' : 'Connecting…';
       case CallStatus.accepted:
-        return _connecting ? 'Connecting…' : (_connected ? '' : 'Connecting…');
+        if (_connectedAt != null) return formatCallDuration(_elapsed);
+        return 'Connecting…';
       case CallStatus.declined:
         return 'Declined';
       case CallStatus.cancelled:
@@ -228,7 +258,8 @@ class _CallScreenState extends State<CallScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _hangUp();
+        if (didPop || _leaving) return;
+        _hangUp();
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF1A1440),
@@ -286,6 +317,41 @@ class _CallScreenState extends State<CallScreen> {
                       ],
                     ],
                   ),
+                ),
+              ),
+            if (video && remote != null && label.isNotEmpty)
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 16,
+                left: 16,
+                right: 140,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        shadows: [
+                          Shadow(color: Colors.black54, blurRadius: 8),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                        shadows: [
+                          Shadow(color: Colors.black54, blurRadius: 8),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             if (video && local != null && _camOn)

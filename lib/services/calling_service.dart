@@ -135,12 +135,25 @@ class CallingService {
       return;
     }
 
+    Map<String, dynamic>? profile;
+    try {
+      final snap = await FirebaseService.getUserProfile(user.uid);
+      profile = snap.data() as Map<String, dynamic>?;
+    } catch (e) {
+      debugPrint('Caller profile lookup failed: $e');
+    }
+
     final callRef = _calls.doc();
     final session = CallSession(
       id: callRef.id,
       callerId: user.uid,
-      callerName: _memberName(user.displayName),
-      callerPhotoUrl: user.photoURL,
+      callerName: CallSession.nonEmpty(profile?['displayName']) ??
+          _memberName(user.displayName),
+      callerPhotoUrl:
+          CallSession.nonEmpty(profile?['photoUrl']) ?? user.photoURL,
+      callerStudentId: CallSession.nonEmpty(profile?['studentId']),
+      callerDept: CallSession.deptFromProfile(profile),
+      callerProfession: CallSession.nonEmpty(profile?['profession']),
       calleeId: targetUserId,
       calleeName: targetUserName,
       calleePhotoUrl: targetPhotoUrl,

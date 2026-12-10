@@ -43,4 +43,53 @@ void main() {
     expect(payload['status'], 'ringing');
     expect(payload['room'], 'prarobdho-c1');
   });
+
+  test('caller facts skip empty student id, dept, and profession', () {
+    final empty = CallSession.fromFirestore('c1', {
+      'callerId': 'a',
+      'callerName': 'Ada',
+      'callerStudentId': '  ',
+      'callerDept': '-',
+      'callerProfession': '',
+      'calleeId': 'b',
+      'calleeName': 'Bea',
+      'mode': 'voice',
+      'status': 'ringing',
+    });
+    expect(empty.callerFacts, isEmpty);
+
+    final full = CallSession.fromFirestore('c1', {
+      'callerId': 'a',
+      'callerName': 'Ada',
+      'callerStudentId': '953016',
+      'callerDept': '6',
+      'callerProfession': 'Engineer',
+      'calleeId': 'b',
+      'calleeName': 'Bea',
+      'mode': 'voice',
+      'status': 'ringing',
+    });
+    expect(
+      full.callerFacts.map((f) => '${f.label}: ${f.value}').toList(),
+      ['Student ID: 953016', 'Dept: 6', 'Profession: Engineer'],
+    );
+  });
+
+  test('dept comes from group, then student id, then graduation subject', () {
+    expect(CallSession.deptFromProfile({'group': '4'}), '4');
+    expect(CallSession.deptFromProfile({'studentId': '953016'}), '3');
+    expect(
+      CallSession.deptFromProfile({'graduationSubject': 'Economics'}),
+      'Economics',
+    );
+    expect(CallSession.deptFromProfile({'group': '  '}), isNull);
+  });
+
+  test('formats call duration as mm:ss and h:mm:ss', () {
+    expect(formatCallDuration(Duration.zero), '00:00');
+    expect(formatCallDuration(const Duration(seconds: 9)), '00:09');
+    expect(formatCallDuration(const Duration(minutes: 1, seconds: 5)), '01:05');
+    expect(formatCallDuration(const Duration(hours: 1, minutes: 2, seconds: 3)),
+        '1:02:03');
+  });
 }

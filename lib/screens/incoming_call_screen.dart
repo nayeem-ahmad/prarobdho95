@@ -118,6 +118,19 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              ...?call?.callerFacts.map(
+                (fact) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${fact.label}: ${fact.value}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
                 video ? 'Incoming video call' : 'Incoming voice call',

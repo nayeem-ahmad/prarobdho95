@@ -2,11 +2,21 @@ enum CallMode { voice, video }
 
 enum CallStatus { ringing, accepted, declined, cancelled, missed, ended, busy }
 
+class CallFact {
+  final String label;
+  final String value;
+
+  const CallFact(this.label, this.value);
+}
+
 class CallSession {
   final String id;
   final String callerId;
   final String callerName;
   final String? callerPhotoUrl;
+  final String? callerStudentId;
+  final String? callerDept;
+  final String? callerProfession;
   final String calleeId;
   final String calleeName;
   final String? calleePhotoUrl;
@@ -20,6 +30,9 @@ class CallSession {
     required this.callerId,
     required this.callerName,
     this.callerPhotoUrl,
+    this.callerStudentId,
+    this.callerDept,
+    this.callerProfession,
     required this.calleeId,
     required this.calleeName,
     this.calleePhotoUrl,
@@ -38,6 +51,35 @@ class CallSession {
 
   bool get isActive =>
       status == CallStatus.ringing || status == CallStatus.accepted;
+
+  List<CallFact> get callerFacts {
+    final facts = <CallFact>[];
+    final studentId = nonEmpty(callerStudentId);
+    final dept = nonEmpty(callerDept);
+    final profession = nonEmpty(callerProfession);
+    if (studentId != null) facts.add(CallFact('Student ID', studentId));
+    if (dept != null) facts.add(CallFact('Dept', dept));
+    if (profession != null) facts.add(CallFact('Profession', profession));
+    return facts;
+  }
+
+  static String? nonEmpty(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty || text == '-') return null;
+    return text;
+  }
+
+  static String? deptFromProfile(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    final group = nonEmpty(data['group']);
+    if (group != null) return group;
+    final studentId = nonEmpty(data['studentId']);
+    if (studentId != null && studentId.length >= 3) {
+      return studentId.substring(2, 3);
+    }
+    return nonEmpty(data['graduationSubject']);
+  }
 
   static String roomFor(String callId) => 'prarobdho-$callId';
   static String identityFor(String uid) =>
@@ -74,6 +116,9 @@ class CallSession {
       callerId: data['callerId'] as String? ?? '',
       callerName: data['callerName'] as String? ?? 'Member',
       callerPhotoUrl: data['callerPhotoUrl'] as String?,
+      callerStudentId: nonEmpty(data['callerStudentId']),
+      callerDept: nonEmpty(data['callerDept']),
+      callerProfession: nonEmpty(data['callerProfession']),
       calleeId: data['calleeId'] as String? ?? '',
       calleeName: data['calleeName'] as String? ?? 'Member',
       calleePhotoUrl: data['calleePhotoUrl'] as String?,
@@ -90,6 +135,9 @@ class CallSession {
       'callerId': callerId,
       'callerName': callerName,
       'callerPhotoUrl': callerPhotoUrl,
+      if (nonEmpty(callerStudentId) != null) 'callerStudentId': callerStudentId,
+      if (nonEmpty(callerDept) != null) 'callerDept': callerDept,
+      if (nonEmpty(callerProfession) != null) 'callerProfession': callerProfession,
       'calleeId': calleeId,
       'calleeName': calleeName,
       'calleePhotoUrl': calleePhotoUrl,
@@ -99,4 +147,15 @@ class CallSession {
       'createdAt': createdAt.toIso8601String(),
     };
   }
+}
+
+String formatCallDuration(Duration elapsed) {
+  final total = elapsed.inSeconds < 0 ? 0 : elapsed.inSeconds;
+  final hours = total ~/ 3600;
+  final minutes = (total % 3600) ~/ 60;
+  final seconds = total % 60;
+  final mm = minutes.toString().padLeft(2, '0');
+  final ss = seconds.toString().padLeft(2, '0');
+  if (hours > 0) return '$hours:$mm:$ss';
+  return '$mm:$ss';
 }
