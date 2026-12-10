@@ -1,8 +1,7 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import '../services/cloudinary_service.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../models/post.dart';
@@ -22,8 +21,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final _currentUser = FirebaseService.currentUser;
   final _imagePicker = ImagePicker();
   
-  File? _selectedImage;
-  XFile? _selectedImageWeb;
+  Uint8List? _selectedImageBytes;
   bool _isSubmitting = false;
   bool _isUploadingImage = false;
   List<TaggedMember> _taggedMembers = [];
@@ -191,13 +189,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ],
 
             // Selected image preview
-            if (_selectedImage != null) ...[
+            if (_selectedImageBytes != null) ...[
               Stack(
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.file(
-                      _selectedImage!,
+                    child: Image.memory(
+                      _selectedImageBytes!,
                       width: double.infinity,
                       fit: BoxFit.cover,
                     ),
@@ -217,7 +215,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         padding: EdgeInsets.zero,
                         onPressed: () {
                           setState(() {
-                            _selectedImage = null;
+                            _selectedImageBytes = null;
                           });
                         },
                       ),
@@ -247,8 +245,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       );
 
       if (pickedFile != null) {
+        final bytes = await pickedFile.readAsBytes();
         setState(() {
-          _selectedImage = File(pickedFile.path);
+          _selectedImageBytes = bytes;
         });
       }
     } catch (e) {
@@ -270,8 +269,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       );
 
       if (pickedFile != null) {
+        final bytes = await pickedFile.readAsBytes();
         setState(() {
-          _selectedImage = File(pickedFile.path);
+          _selectedImageBytes = bytes;
         });
       }
     } catch (e) {
@@ -298,19 +298,17 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<String?> _uploadImage() async {
-    if (_selectedImage == null || _currentUser == null) return null;
+    if (_selectedImageBytes == null || _currentUser == null) return null;
 
     setState(() => _isUploadingImage = true);
 
     try {
-      final fileName =
-          'posts/${_currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = FirebaseStorage.instance.ref().child(fileName);
-      
-      await ref.putFile(_selectedImage!);
-      final downloadUrl = await ref.getDownloadURL();
-      
-      return downloadUrl;
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      return await CloudinaryService.uploadBytes(
+        bytes: _selectedImageBytes!,
+        publicId: 'posts/${_currentUser.uid}_$timestamp',
+        fileName: 'post.jpg',
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -341,7 +339,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     try {
       // Upload image if selected
       String? imageUrl;
-      if (_selectedImage != null) {
+      if (_selectedImageBytes != null) {
         imageUrl = await _uploadImage();
         if (imageUrl == null && mounted) {
           // Image upload failed

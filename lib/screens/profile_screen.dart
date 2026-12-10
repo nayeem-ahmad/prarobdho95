@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import 'dart:io';
 import '../services/firebase_service.dart';
 import '../services/post_service.dart';
 import '../constants/profile_constants.dart';
@@ -214,19 +213,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             aspectRatioLockEnabled: true,
             resetAspectRatioEnabled: false,
           ),
+          WebUiSettings(
+            context: context,
+            presentStyle: WebPresentStyle.dialog,
+            size: const CropperSize(width: 520, height: 520),
+          ),
         ],
       );
 
       if (croppedFile == null) return;
 
-      // Upload to Firebase Storage
       setState(() => _isUploadingImage = true);
 
       final user = FirebaseService.currentUser;
       if (user != null) {
         final downloadUrl = await FirebaseService.uploadProfilePicture(
           uid: user.uid,
-          imageFile: File(croppedFile.path),
+          imageData: await croppedFile.readAsBytes(),
         );
 
         if (downloadUrl != null && mounted) {

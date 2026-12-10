@@ -1,11 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'dart:io';
 import 'dart:typed_data';
+import 'cloudinary_service.dart';
 import 'post_service.dart';
 
 /// Firebase service to handle authentication, database, and messaging
@@ -13,7 +12,6 @@ class FirebaseService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
-  static final FirebaseStorage _storage = FirebaseStorage.instance;
 
   // Web OAuth client ID from google-services.json (client_type 3).
   // Android needs this as serverClientId so Google Sign-In returns an ID token
@@ -311,56 +309,47 @@ class FirebaseService {
     }
   }
 
-  /// Upload profile picture to Firebase Storage
+  /// Upload profile picture to Cloudinary (`prarobdho95/profiles/{uid}`).
   static Future<String?> uploadProfilePicture({
     required String uid,
-    File? imageFile, // Keep for mobile backward compatibility
-    Uint8List? imageData, // For web and desktop
+    Uint8List? imageData,
   }) async {
     try {
-      // Create a reference to the file location
-      final storageRef = _storage.ref().child('profile_pictures/$uid.jpg');
-
-      // Upload the file
-      if (imageData != null) {
-        await storageRef.putData(imageData);
-      } else if (imageFile != null) {
-        await storageRef.putFile(imageFile);
-      } else {
-        throw 'Both imageFile and imageData are null';
+      if (imageData == null) {
+        throw 'Image data is missing';
       }
 
-      // Get the download URL
-      final downloadUrl = await storageRef.getDownloadURL();
+      final downloadUrl = await CloudinaryService.uploadBytes(
+        bytes: imageData,
+        publicId: CloudinaryService.profilePublicId(uid),
+        fileName: '$uid.jpg',
+      );
 
-      // Update user profile with new photo URL
       await updateUserProfile(uid: uid, data: {'photoUrl': downloadUrl});
-
-      // Update Firebase Auth profile
       await _auth.currentUser?.updatePhotoURL(downloadUrl);
 
       return downloadUrl;
     } catch (e) {
       print('Error uploading profile picture: $e');
-      return null;
+      rethrow;
     }
   }
 
-  /// Upload a notice banner image to Firebase Storage
+  /// Upload a notice banner image to Cloudinary
   static Future<String?> uploadNoticeBanner({
     required Uint8List data,
     required String fileName,
     String? contentType,
   }) async {
     try {
-      debugPrint('🔵 Starting Firebase Storage upload for: $fileName');
-      final normalizedName = fileName.toLowerCase().replaceAll(' ', '_');
-      final reference = _storage.ref().child('notices/banners/$normalizedName');
-      final metadata = SettableMetadata(contentType: contentType);
-      debugPrint('🔵 Uploading ${data.length} bytes to: notices/banners/$normalizedName');
-      final task = await reference.putData(data, metadata);
-      final downloadUrl = await task.ref.getDownloadURL();
-      debugPrint('✅ Firebase Storage upload complete. URL: $downloadUrl');
+      debugPrint('🔵 Starting Cloudinary upload for: $fileName');
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final downloadUrl = await CloudinaryService.uploadBytes(
+        bytes: data,
+        publicId: 'notices/${timestamp}_${_publicIdBase(fileName)}',
+        fileName: fileName,
+      );
+      debugPrint('✅ Cloudinary upload complete. URL: $downloadUrl');
       return downloadUrl;
     } catch (e, stackTrace) {
       debugPrint('❌ Error uploading notice banner: $e');
@@ -369,32 +358,26 @@ class FirebaseService {
     }
   }
 
-  /// Upload a gallery cover image to Firebase Storage
+  /// Upload a gallery cover image to Cloudinary
   static Future<String?> uploadGalleryCover(
     String galleryId,
     String fileName,
     List<int> fileBytes,
   ) async {
     try {
-      final normalizedName = fileName.toLowerCase().replaceAll(' ', '_');
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final reference = _storage.ref().child('galleries/$galleryId/cover/${timestamp}_$normalizedName');
-      
-      final metadata = SettableMetadata(
-        contentType: _getContentType(fileName),
+      return await CloudinaryService.uploadBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        publicId: 'galleries/$galleryId/cover/${timestamp}_${_publicIdBase(fileName)}',
+        fileName: fileName,
       );
-      
-      final task = await reference.putData(Uint8List.fromList(fileBytes), metadata);
-      final downloadUrl = await task.ref.getDownloadURL();
-      
-      return downloadUrl;
     } catch (e) {
       print('Error uploading gallery cover: $e');
       return null;
     }
   }
 
-  /// Upload gallery media (photo/video) to Firebase Storage
+  /// Upload gallery media (photo/video) to Cloudinary
   static Future<String?> uploadGalleryMedia(
     String galleryId,
     String fileName,
@@ -402,48 +385,25 @@ class FirebaseService {
     dynamic mediaType, // MediaType enum
   ) async {
     try {
-      final normalizedName = fileName.toLowerCase().replaceAll(' ', '_');
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final typeString = mediaType.toString().split('.').last; // 'image' or 'video'
-      final reference = _storage.ref().child('galleries/$galleryId/media/${timestamp}_$normalizedName');
-      
-      final metadata = SettableMetadata(
-        contentType: _getContentType(fileName),
-        customMetadata: {'type': typeString},
+      final typeString = mediaType.toString().split('.').last;
+      return await CloudinaryService.uploadBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        publicId: 'galleries/$galleryId/media/${timestamp}_${_publicIdBase(fileName)}',
+        fileName: fileName,
+        resourceType: typeString == 'video' ? 'video' : 'image',
       );
-      
-      final task = await reference.putData(Uint8List.fromList(fileBytes), metadata);
-      final downloadUrl = await task.ref.getDownloadURL();
-      
-      return downloadUrl;
     } catch (e) {
       print('Error uploading gallery media: $e');
       return null;
     }
   }
 
-  /// Helper method to determine content type from file extension
-  static String _getContentType(String fileName) {
-    final extension = fileName.toLowerCase().split('.').last;
-    switch (extension) {
-      case 'jpg':
-      case 'jpeg':
-        return 'image/jpeg';
-      case 'png':
-        return 'image/png';
-      case 'gif':
-        return 'image/gif';
-      case 'webp':
-        return 'image/webp';
-      case 'mp4':
-        return 'video/mp4';
-      case 'mov':
-        return 'video/quicktime';
-      case 'avi':
-        return 'video/x-msvideo';
-      default:
-        return 'application/octet-stream';
-    }
+  static String _publicIdBase(String fileName) {
+    final normalized = fileName.toLowerCase().replaceAll(' ', '_');
+    final dot = normalized.lastIndexOf('.');
+    if (dot <= 0) return normalized;
+    return normalized.substring(0, dot);
   }
 
   /// Handle authentication exceptions
