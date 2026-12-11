@@ -18,7 +18,7 @@ class DirectoryColumn {
 
 class DirectoryColumns {
   static const List<DirectoryColumn> all = [
-    DirectoryColumn(id: 'id', label: 'ID', flex: 2, minWidth: 72),
+    DirectoryColumn(id: 'id', label: 'ID', flex: 3, minWidth: 128),
     DirectoryColumn(id: 'name', label: 'Name', flex: 4, minWidth: 140),
     DirectoryColumn(id: 'dept', label: 'Dept', flex: 2, minWidth: 56),
     DirectoryColumn(id: 'nickname', label: 'Nickname', flex: 2, minWidth: 90),
@@ -86,6 +86,37 @@ class DirectoryColumns {
     };
     final text = raw?.toString().trim() ?? '';
     return text.isEmpty ? '-' : text;
+  }
+
+  static String callTargetId(String userId, Map<String, dynamic> data) {
+    final merged = data['mergedToUid']?.toString().trim() ?? '';
+    if (merged.isNotEmpty) return merged;
+    return userId;
+  }
+
+  static bool isSelf(
+    String userId,
+    Map<String, dynamic> data,
+    String? currentUserId,
+  ) {
+    if (currentUserId == null || currentUserId.isEmpty) return false;
+    if (userId == currentUserId) return true;
+    if (callTargetId(userId, data) == currentUserId) return true;
+    final uid = data['uid']?.toString().trim() ?? '';
+    return uid.isNotEmpty && uid == currentUserId;
+  }
+
+  static String? photoUrl(Map<String, dynamic> data) {
+    final raw = data['photoUrl']?.toString().trim() ?? '';
+    return raw.isEmpty ? null : raw;
+  }
+
+  static String displayInitial(Map<String, dynamic> data) {
+    final name = data['displayName']?.toString().trim() ?? '';
+    if (name.isNotEmpty) return name[0].toUpperCase();
+    final studentId = data['studentId']?.toString().trim() ?? '';
+    if (studentId.isNotEmpty) return studentId[0].toUpperCase();
+    return '?';
   }
 }
 

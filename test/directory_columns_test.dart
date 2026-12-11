@@ -85,4 +85,24 @@ void main() {
     await DirectoryColumnPrefs.save({'id', 'name', 'dept'});
     expect(await DirectoryColumnPrefs.load(), {'id', 'name', 'dept'});
   });
+
+  test('call target uses mergedToUid when the directory row is a CSV member', () {
+    expect(DirectoryColumns.callTargetId('csv_950101', {}), 'csv_950101');
+    expect(
+      DirectoryColumns.callTargetId('csv_950101', {'mergedToUid': 'auth-uid'}),
+      'auth-uid',
+    );
+    expect(
+      DirectoryColumns.callTargetId('csv_950101', {'mergedToUid': '  '}),
+      'csv_950101',
+    );
+  });
+
+  test('directory row is self when doc id, uid, or mergedToUid matches the signed-in user', () {
+    expect(DirectoryColumns.isSelf('u1', {}, null), isFalse);
+    expect(DirectoryColumns.isSelf('u1', {}, 'u1'), isTrue);
+    expect(DirectoryColumns.isSelf('csv_1', {'mergedToUid': 'u1'}, 'u1'), isTrue);
+    expect(DirectoryColumns.isSelf('csv_1', {'uid': 'u1'}, 'u1'), isTrue);
+    expect(DirectoryColumns.isSelf('u2', {}, 'u1'), isFalse);
+  });
 }

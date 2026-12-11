@@ -33,6 +33,8 @@ void main() {
             horizontalController: controller,
             onView: (_, __) {},
             onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
           ),
         ),
       ),
@@ -82,6 +84,8 @@ void main() {
             horizontalController: controller,
             onView: (_, __) {},
             onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
           ),
         ),
       ),
@@ -157,6 +161,8 @@ void main() {
                       horizontalController: controller,
                       onView: (_, __) {},
                       onEdit: (_, __) {},
+                      onVoiceCall: (_, __) {},
+                      onVideoCall: (_, __) {},
                     ),
                   ),
                 ],
@@ -179,5 +185,129 @@ void main() {
     expect(find.text('Dept'), findsNothing);
     expect(find.text('CSE'), findsNothing);
     expect(find.text('Nayeem Ahmad'), findsOneWidget);
+  });
+
+  testWidgets('ID cell shows a profile avatar to the left of the student ID', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {
+                  'studentId': '950101',
+                  'displayName': 'Nayeem Ahmad',
+                },
+              ),
+            ],
+            visibleColumnIds: const {'id'},
+            selectedUserId: null,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(CircleAvatar), findsOneWidget);
+    expect(find.text('N'), findsOneWidget);
+    expect(find.text('950101'), findsOneWidget);
+
+    final row = tester.widget<Row>(
+      find.ancestor(of: find.byType(CircleAvatar), matching: find.byType(Row)).first,
+    );
+    expect(row.children.first, isA<CircleAvatar>());
+  });
+
+  testWidgets('Actions column has voice and video call buttons that invoke callbacks', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    String? voiceId;
+    String? videoId;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {
+                  'studentId': '950101',
+                  'displayName': 'Nayeem Ahmad',
+                },
+              ),
+            ],
+            visibleColumnIds: const {'id'},
+            selectedUserId: null,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (id, _) => voiceId = id,
+            onVideoCall: (id, _) => videoId = id,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Voice Call'), findsOneWidget);
+    expect(find.byTooltip('Video Call'), findsOneWidget);
+    expect(find.byTooltip('View details'), findsOneWidget);
+    expect(find.byTooltip('Edit member'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Voice Call'));
+    await tester.tap(find.byTooltip('Video Call'));
+    expect(voiceId, 'u1');
+    expect(videoId, 'u1');
+  });
+
+  testWidgets('voice and video call buttons are omitted for the signed-in member', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'me',
+                data: {
+                  'studentId': '950101',
+                  'displayName': 'Nayeem Ahmad',
+                },
+              ),
+              (
+                id: 'other',
+                data: {
+                  'studentId': '950202',
+                  'displayName': 'A Member',
+                },
+              ),
+            ],
+            visibleColumnIds: const {'id'},
+            selectedUserId: null,
+            currentUserId: 'me',
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Voice Call'), findsOneWidget);
+    expect(find.byTooltip('Video Call'), findsOneWidget);
+    expect(find.text('950101'), findsOneWidget);
+    expect(find.text('950202'), findsOneWidget);
   });
 }

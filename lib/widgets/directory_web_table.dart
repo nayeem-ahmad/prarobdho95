@@ -14,16 +14,22 @@ class DirectoryWebTable extends StatelessWidget {
     required this.horizontalController,
     required this.onView,
     required this.onEdit,
+    required this.onVoiceCall,
+    required this.onVideoCall,
+    this.currentUserId,
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
   final Set<String> visibleColumnIds;
   final String? selectedUserId;
+  final String? currentUserId;
   final ScrollController horizontalController;
   final void Function(String userId, Map<String, dynamic> data) onView;
   final void Function(String userId, Map<String, dynamic> data) onEdit;
+  final void Function(String userId, Map<String, dynamic> data) onVoiceCall;
+  final void Function(String userId, Map<String, dynamic> data) onVideoCall;
 
-  static const double actionWidth = 88;
+  static const double actionWidth = 176;
 
   @override
   Widget build(BuildContext context) {
@@ -90,42 +96,59 @@ class DirectoryWebTable extends StatelessWidget {
                               for (final column in columns)
                                 Expanded(
                                   flex: column.flex,
-                                  child: Text(
-                                    DirectoryColumns.valueFor(column.id, user.data),
-                                    style: column.id == 'id'
-                                        ? const TextStyle(fontWeight: FontWeight.w600)
-                                        : column.id == 'name'
-                                            ? const TextStyle(fontWeight: FontWeight.w500)
-                                            : null,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  child: column.id == 'id'
+                                      ? _DirectoryIdCell(data: user.data)
+                                      : Text(
+                                          DirectoryColumns.valueFor(
+                                            column.id,
+                                            user.data,
+                                          ),
+                                          style: column.id == 'name'
+                                              ? const TextStyle(
+                                                  fontWeight: FontWeight.w500,
+                                                )
+                                              : null,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                 ),
                               SizedBox(
                                 width: actionWidth,
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    IconButton(
-                                      icon: Icon(Icons.visibility, size: 18, color: Colors.blue.shade600),
-                                      onPressed: () => onView(user.id, user.data),
+                                    if (!DirectoryColumns.isSelf(
+                                      user.id,
+                                      user.data,
+                                      currentUserId,
+                                    )) ...[
+                                      _DirectoryActionButton(
+                                        icon: Icons.call,
+                                        color: const Color(0xFF15803D),
+                                        tooltip: 'Voice Call',
+                                        onPressed: () =>
+                                            onVoiceCall(user.id, user.data),
+                                      ),
+                                      _DirectoryActionButton(
+                                        icon: Icons.videocam,
+                                        color: AppTheme.primaryColor,
+                                        tooltip: 'Video Call',
+                                        onPressed: () =>
+                                            onVideoCall(user.id, user.data),
+                                      ),
+                                    ],
+                                    _DirectoryActionButton(
+                                      icon: Icons.visibility,
+                                      color: Colors.blue.shade600,
                                       tooltip: 'View details',
-                                      visualDensity: VisualDensity.compact,
-                                      style: IconButton.styleFrom(
-                                        minimumSize: const Size(36, 36),
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        padding: EdgeInsets.zero,
-                                      ),
+                                      onPressed: () =>
+                                          onView(user.id, user.data),
                                     ),
-                                    IconButton(
-                                      icon: Icon(Icons.edit, size: 18, color: Colors.green.shade600),
-                                      onPressed: () => onEdit(user.id, user.data),
+                                    _DirectoryActionButton(
+                                      icon: Icons.edit,
+                                      color: Colors.green.shade600,
                                       tooltip: 'Edit member',
-                                      visualDensity: VisualDensity.compact,
-                                      style: IconButton.styleFrom(
-                                        minimumSize: const Size(36, 36),
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        padding: EdgeInsets.zero,
-                                      ),
+                                      onPressed: () =>
+                                          onEdit(user.id, user.data),
                                     ),
                                   ],
                                 ),
@@ -218,6 +241,73 @@ class DirectoryColumnPickerButton extends StatelessWidget {
             child: const Text('Show all'),
           ),
       ],
+    );
+  }
+}
+
+class _DirectoryIdCell extends StatelessWidget {
+  const _DirectoryIdCell({required this.data});
+
+  final Map<String, dynamic> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final photoUrl = DirectoryColumns.photoUrl(data);
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: AppTheme.primaryLight,
+          backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
+          child: photoUrl == null
+              ? Text(
+                  DirectoryColumns.displayInitial(data),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryColor,
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            DirectoryColumns.valueFor('id', data),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DirectoryActionButton extends StatelessWidget {
+  const _DirectoryActionButton({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon, size: 18, color: color),
+      onPressed: onPressed,
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(36, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+      ),
     );
   }
 }

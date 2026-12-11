@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../models/user_role.dart';
@@ -182,6 +183,21 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       _selectedUserData = userData;
       _selectedUserEditMode = editMode;
     });
+  }
+
+  void _startDirectoryCall(
+    String userId,
+    Map<String, dynamic> userData, {
+    required bool isVideo,
+  }) {
+    final name = (userData['displayName'] as String?)?.trim() ?? '';
+    CallingService.startCall(
+      context: context,
+      targetUserId: DirectoryColumns.callTargetId(userId, userData),
+      targetUserName: name.isEmpty ? 'Member' : name,
+      targetPhotoUrl: DirectoryColumns.photoUrl(userData),
+      isVideo: isVideo,
+    );
   }
 
   @override
@@ -597,9 +613,14 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 visibleColumnIds: _visibleColumns,
                 selectedUserId: _selectedUserId,
                 horizontalController: _tableHScroll,
+                currentUserId: FirebaseService.currentUser?.uid,
                 onView: _selectUser,
                 onEdit: (userId, userData) =>
                     _selectUser(userId, userData, editMode: true),
+                onVoiceCall: (userId, userData) =>
+                    _startDirectoryCall(userId, userData, isVideo: false),
+                onVideoCall: (userId, userData) =>
+                    _startDirectoryCall(userId, userData, isVideo: true),
               ),
             ),
           ],
