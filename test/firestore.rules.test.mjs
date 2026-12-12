@@ -38,6 +38,12 @@ before(async () => {
       role: 'superadmin',
       displayName: 'Admin',
     });
+    await db.collection('users').doc('groupAdmin1').set({
+      email: 'ga@example.com',
+      role: 'groupAdmin',
+      displayName: 'Group Admin',
+      group: '6',
+    });
   });
 });
 
@@ -89,4 +95,40 @@ test('unauthenticated caller can look up one user by email', async () => {
       .limit(1)
       .get(),
   );
+});
+
+function samplePost(authorUid) {
+  return {
+    authorUid,
+    authorName: 'Author',
+    text: 'Hello alumni',
+    createdAt: new Date(),
+    likedBy: [],
+    commentsCount: 0,
+    taggedMembers: [],
+  };
+}
+
+test('signed-in member can read posts', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('post1').set(samplePost('admin1'));
+  });
+  await assertSucceeds(memberDb().collection('posts').doc('post1').get());
+});
+
+test('signed-in member cannot create a post', async () => {
+  await assertFails(
+    memberDb().collection('posts').add(samplePost('member1')),
+  );
+});
+
+test('admin can create their own post', async () => {
+  await assertSucceeds(adminDb().collection('posts').add(samplePost('admin1')));
+});
+
+test('group admin can create their own post', async () => {
+  const db = testEnv
+    .authenticatedContext('groupAdmin1', { email: 'ga@example.com' })
+    .firestore();
+  await assertSucceeds(db.collection('posts').add(samplePost('groupAdmin1')));
 });

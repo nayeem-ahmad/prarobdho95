@@ -70,8 +70,8 @@ service cloud.firestore {
       // Anyone authenticated can read posts
       allow read: if isAuthenticated();
       
-      // Users can create their own posts
-      allow create: if isAuthenticated() && 
+      // Group admins and above can create their own posts
+      allow create: if isGroupAdmin() &&
                      request.auth.uid == request.resource.data.authorUid;
       
       // Users can update their own posts (for likedBy array)

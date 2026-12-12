@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
+import '../utils/home_nav.dart';
 import '../widgets/call_listener.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,14 +22,16 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Web (admin): 0=Directory, 1=Updates, 2=Admin
-  // Web (member): 0=Directory
-  // Mobile (admin): 0=Updates, 1=Post, 2=Directory
-  // Mobile (member): 0=Directory
+  // Web: Directory, Updates, (Admin if groupAdmin+)
+  // Mobile admin: Updates, Post, Directory
+  // Mobile member: Directory, Updates
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _isLoading = true;
-  final GlobalKey<DirectoryScreenState> _directoryKey = GlobalKey<DirectoryScreenState>();
+  final GlobalKey<DirectoryScreenState> _directoryKey =
+      GlobalKey<DirectoryScreenState>();
+
+  HomeNav get _nav => HomeNav(hasAdminAccess: _hasAdminAccess);
 
   @override
   void initState() {
@@ -59,117 +62,106 @@ class _HomeScreenState extends State<HomeScreen> {
     return user?.email?.toLowerCase() == 'nayeem.ahmad@gmail.com';
   }
 
-  // Mobile navigation screens
-  List<Widget> _getMobileScreens() {
-    if (!_hasAdminAccess) {
-      return [DirectoryScreen(key: _directoryKey)];
-    }
-    return [
-      const UpdatesScreen(),
-      const SizedBox(), // Placeholder for Post button (middle tab)
-      DirectoryScreen(key: _directoryKey),
-    ];
-  }
-
-  // Web navigation screens
-  Widget _getWebScreen() {
-    if (!_hasAdminAccess) {
-      return DirectoryScreen(key: _directoryKey);
-    }
-    switch (_selectedIndex) {
-      case 0:
+  Widget _screenFor(HomeNavTab tab) {
+    switch (tab) {
+      case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
-      case 1:
+      case HomeNavTab.updates:
         return const UpdatesScreen();
-      case 2:
+      case HomeNavTab.post:
+        return const SizedBox();
+      case HomeNavTab.admin:
         return const AdminScreen();
-      default:
-        return DirectoryScreen(key: _directoryKey);
     }
   }
 
-  List<BottomNavigationBarItem> _getMobileNavItems() {
-    return const [
-      BottomNavigationBarItem(
-        icon: Icon(Icons.campaign_rounded),
-        label: 'Updates',
-      ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.add_circle, size: 32),
-        label: 'Post',
-      ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.people),
-        label: 'Directory',
-      ),
-    ];
+  List<Widget> _getMobileScreens() {
+    return _nav.mobileTabs.map(_screenFor).toList();
+  }
+
+  Widget _getWebScreen() {
+    return _screenFor(_nav.webTabAt(_selectedIndex));
+  }
+
+  List<NavigationDestination> _getMobileDestinations() {
+    return _nav.mobileTabs.map((tab) {
+      switch (tab) {
+        case HomeNavTab.updates:
+          return const NavigationDestination(
+            icon: Icon(Icons.campaign_rounded),
+            label: 'Updates',
+          );
+        case HomeNavTab.post:
+          return const NavigationDestination(
+            icon: Icon(Icons.add_circle, size: 32),
+            label: 'Post',
+          );
+        case HomeNavTab.directory:
+          return const NavigationDestination(
+            icon: Icon(Icons.people),
+            label: 'Directory',
+          );
+        case HomeNavTab.admin:
+          return const NavigationDestination(
+            icon: Icon(Icons.admin_panel_settings),
+            label: 'Admin',
+          );
+      }
+    }).toList();
   }
 
   List<NavigationRailDestination> _getWebNavDestinations() {
-    final destinations = <NavigationRailDestination>[
-      const NavigationRailDestination(
-        icon: Icon(Icons.people_outline),
-        selectedIcon: Icon(Icons.people),
-        label: Text('Directory'),
-      ),
-    ];
-
-    if (_hasAdminAccess) {
-      destinations.add(const NavigationRailDestination(
-        icon: Icon(Icons.campaign_outlined),
-        selectedIcon: Icon(Icons.campaign_rounded),
-        label: Text('Updates'),
-      ));
-      destinations.add(const NavigationRailDestination(
-        icon: Icon(Icons.admin_panel_settings_outlined),
-        selectedIcon: Icon(Icons.admin_panel_settings),
-        label: Text('Admin'),
-      ));
-    }
-
-    return destinations;
+    return _nav.webTabs.map((tab) {
+      switch (tab) {
+        case HomeNavTab.directory:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: Text('Directory'),
+          );
+        case HomeNavTab.updates:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.campaign_outlined),
+            selectedIcon: Icon(Icons.campaign_rounded),
+            label: Text('Updates'),
+          );
+        case HomeNavTab.admin:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.admin_panel_settings_outlined),
+            selectedIcon: Icon(Icons.admin_panel_settings),
+            label: Text('Admin'),
+          );
+        case HomeNavTab.post:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.add_circle_outline),
+            selectedIcon: Icon(Icons.add_circle),
+            label: Text('Post'),
+          );
+      }
+    }).toList();
   }
 
   String _getAppBarTitle(bool isWeb) {
-    if (!_hasAdminAccess) {
-      return 'Directory';
-    }
-    if (isWeb) {
-      switch (_selectedIndex) {
-        case 0: return 'Directory';
-        case 1: return 'Updates';
-        case 2: return 'Admin Panel';
-        default: return 'Prarobdho 95';
-      }
-    } else {
-      switch (_selectedIndex) {
-        case 0: return 'Updates';
-        case 1: return 'Post';
-        case 2: return 'Directory';
-        default: return 'Prarobdho 95';
-      }
-    }
+    return isWeb ? _nav.webTitle(_selectedIndex) : _nav.mobileTitle(_selectedIndex);
   }
 
   void _onMobileItemTapped(int index) {
-    // If middle tab (Post) is tapped, open CreatePostScreen
-    if (index == 1) {
+    if (_nav.isMobilePostTab(index)) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => const CreatePostScreen(),
         ),
       ).then((success) {
-        // If post was created, switch to Updates tab
         if (success == true) {
           setState(() {
-            _selectedIndex = 0; // Updates tab
+            _selectedIndex = _nav.mobileTabs.indexOf(HomeNavTab.updates);
           });
         }
       });
       return;
     }
-    
+
     setState(() {
       _selectedIndex = index;
     });
@@ -193,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((success) {
       if (success == true) {
         setState(() {
-          _selectedIndex = 1; // Updates tab on web
+          _selectedIndex = _nav.webTabs.indexOf(HomeNavTab.updates);
         });
       }
     });
@@ -389,8 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const Spacer(),
-                // Create Post button for Updates tab
-                if (_selectedIndex == 1)
+                if (_nav.showCreatePostOnWeb(_selectedIndex))
                   TextButton.icon(
                     onPressed: _showCreatePostModal,
                     icon: const Icon(Icons.add, color: Colors.white),
@@ -471,28 +462,26 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Row(
               children: [
-                if (_hasAdminAccess) ...[
-                  NavigationRail(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: _onWebItemTapped,
-                    labelType: NavigationRailLabelType.all,
-                    trailing: Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 16.0),
-                          child: IconButton(
-                            icon: const Icon(Icons.logout, color: Colors.red),
-                            tooltip: 'Logout',
-                            onPressed: () => _showLogoutConfirmation(context),
-                          ),
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _onWebItemTapped,
+                  labelType: NavigationRailLabelType.all,
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child: IconButton(
+                          icon: const Icon(Icons.logout, color: Colors.red),
+                          tooltip: 'Logout',
+                          onPressed: () => _showLogoutConfirmation(context),
                         ),
                       ),
                     ),
-                    destinations: _getWebNavDestinations(),
                   ),
-                  const VerticalDivider(thickness: 1, width: 1),
-                ],
+                  destinations: _getWebNavDestinations(),
+                ),
+                const VerticalDivider(thickness: 1, width: 1),
                 // Page content with title
                 Expanded(
                   child: Column(
@@ -542,21 +531,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   IconData _getPageIcon() {
-    if (!_hasAdminAccess) {
-      return Icons.people;
-    }
-    switch (_selectedIndex) {
-      case 0: return Icons.people;
-      case 1: return Icons.campaign_rounded;
-      case 2: return Icons.admin_panel_settings;
-      default: return Icons.home;
+    switch (_nav.webTabAt(_selectedIndex)) {
+      case HomeNavTab.directory:
+        return Icons.people;
+      case HomeNavTab.updates:
+        return Icons.campaign_rounded;
+      case HomeNavTab.admin:
+        return Icons.admin_panel_settings;
+      case HomeNavTab.post:
+        return Icons.add_circle;
     }
   }
 
   Widget _buildMobileLayout(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final screens = _getMobileScreens();
-    final navItems = _getMobileNavItems();
+    final destinations = _getMobileDestinations();
 
     return Scaffold(
       appBar: AppBar(
@@ -635,18 +625,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: screens[_selectedIndex],
-      bottomNavigationBar: _hasAdminAccess
-          ? NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: _onMobileItemTapped,
-              destinations: navItems.map((item) {
-                return NavigationDestination(
-                  icon: item.icon,
-                  label: item.label!,
-                );
-              }).toList(),
-            )
-          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _onMobileItemTapped,
+        destinations: destinations,
+      ),
     );
   }
 
