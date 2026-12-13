@@ -132,3 +132,38 @@ test('group admin can create their own post', async () => {
     .firestore();
   await assertSucceeds(db.collection('posts').add(samplePost('groupAdmin1')));
 });
+
+test('signed-in member can read Home content', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('home').set({
+      sections: [],
+    });
+  });
+  await assertSucceeds(memberDb().collection('siteContent').doc('home').get());
+});
+
+test('unauthenticated caller cannot read Home content', async () => {
+  await assertFails(
+    testEnv.unauthenticatedContext().firestore().collection('siteContent').doc('home').get(),
+  );
+});
+
+test('signed-in member cannot write Home content', async () => {
+  await assertFails(
+    memberDb().collection('siteContent').doc('home').set({ sections: [] }),
+  );
+});
+
+test('group admin cannot write Home content', async () => {
+  const db = testEnv
+    .authenticatedContext('groupAdmin1', { email: 'ga@example.com' })
+    .firestore();
+  await assertFails(db.collection('siteContent').doc('home').set({ sections: [] }));
+});
+
+test('admin can write Home content', async () => {
+  await assertSucceeds(
+    adminDb().collection('siteContent').doc('home').set({ sections: [] }),
+  );
+});
+

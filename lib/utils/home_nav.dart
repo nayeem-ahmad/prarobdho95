@@ -1,4 +1,4 @@
-enum HomeNavTab { directory, updates, post, admin }
+enum HomeNavTab { home, directory, updates, post, admin }
 
 /// Home tabs and posting access. Members see the Updates feed; only admins post.
 class HomeNav {
@@ -9,16 +9,36 @@ class HomeNav {
   bool get canPost => hasAdminAccess;
 
   List<HomeNavTab> get webTabs => hasAdminAccess
-      ? const [HomeNavTab.directory, HomeNavTab.updates, HomeNavTab.admin]
-      : const [HomeNavTab.directory, HomeNavTab.updates];
+      ? const [
+          HomeNavTab.home,
+          HomeNavTab.directory,
+          HomeNavTab.updates,
+          HomeNavTab.admin,
+        ]
+      : const [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates];
 
   List<HomeNavTab> get mobileTabs => hasAdminAccess
-      ? const [HomeNavTab.updates, HomeNavTab.post, HomeNavTab.directory]
-      : const [HomeNavTab.directory, HomeNavTab.updates];
+      ? const [
+          HomeNavTab.home,
+          HomeNavTab.updates,
+          HomeNavTab.post,
+          HomeNavTab.directory,
+        ]
+      : const [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates];
 
   HomeNavTab webTabAt(int index) => _tabAt(webTabs, index);
 
   HomeNavTab mobileTabAt(int index) => _tabAt(mobileTabs, index);
+
+  int webIndexOf(HomeNavTab tab) {
+    final index = webTabs.indexOf(tab);
+    return index < 0 ? 0 : index;
+  }
+
+  int mobileIndexOf(HomeNavTab tab) {
+    final index = mobileTabs.indexOf(tab);
+    return index < 0 ? 0 : index;
+  }
 
   String webTitle(int index) => titleFor(webTabAt(index));
 
@@ -32,6 +52,8 @@ class HomeNav {
 
   String titleFor(HomeNavTab tab) {
     switch (tab) {
+      case HomeNavTab.home:
+        return 'Home';
       case HomeNavTab.directory:
         return 'Directory';
       case HomeNavTab.updates:

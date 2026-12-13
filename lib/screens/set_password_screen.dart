@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../app_navigator.dart';
 import '../services/auth_service.dart';
-import 'home_screen.dart';
 
 class SetPasswordScreen extends StatefulWidget {
   final String email;
@@ -85,13 +85,7 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
           ),
         );
 
-        // Navigate to home screen
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (context) => const HomeScreen(),
-          ),
-          (route) => false,
-        );
+        AppNavigator.completeSignIn(context);
       }
     } catch (e) {
       if (mounted) {

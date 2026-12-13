@@ -27,6 +27,18 @@ class CloudinaryService {
     return 'profiles/${uid}_$stamp';
   }
 
+  static String fileNameBase(String fileName) {
+    final normalized = fileName.toLowerCase().replaceAll(' ', '_');
+    final dot = normalized.lastIndexOf('.');
+    if (dot <= 0) return normalized;
+    return normalized.substring(0, dot);
+  }
+
+  static String homePublicId(String fileName, {int? timestamp}) {
+    final stamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+    return 'home/${stamp}_${fileNameBase(fileName)}';
+  }
+
   static String parseSecureUrl(String body) {
     final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {

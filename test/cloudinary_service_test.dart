@@ -36,4 +36,11 @@ void main() {
       'profiles/user-1_1700000000000',
     );
   });
+
+  test('home public ids use timestamp and file base', () {
+    expect(
+      CloudinaryService.homePublicId('reunion.jpg', timestamp: 1),
+      'home/1_reunion',
+    );
+  });
 }

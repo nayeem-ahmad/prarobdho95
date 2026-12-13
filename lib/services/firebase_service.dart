@@ -335,6 +335,26 @@ class FirebaseService {
     }
   }
 
+  /// Upload a Home section image to Cloudinary
+  static Future<String?> uploadHomeImage({
+    required Uint8List data,
+    required String fileName,
+    String? contentType,
+  }) async {
+    try {
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      return await CloudinaryService.uploadBytes(
+        bytes: data,
+        publicId: CloudinaryService.homePublicId(fileName, timestamp: timestamp),
+        fileName: fileName,
+      );
+    } catch (e, stackTrace) {
+      debugPrint('❌ Error uploading home image: $e');
+      debugPrint('Stack trace: $stackTrace');
+      return null;
+    }
+  }
+
   /// Upload a notice banner image to Cloudinary
   static Future<String?> uploadNoticeBanner({
     required Uint8List data,

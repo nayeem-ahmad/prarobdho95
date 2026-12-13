@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../app_navigator.dart';
 import '../services/firebase_service.dart';
-import 'home_screen.dart';
 import 'signin_screen.dart';
 import 'email_signup_screen.dart';
 import 'student_id_signin_screen.dart';
@@ -24,10 +24,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       final userCredential = await FirebaseService.signInWithGoogle();
 
       if (userCredential != null && mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        AppNavigator.completeSignIn(context);
       }
     } catch (e) {
       if (mounted) {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
+import '../app_navigator.dart';
 import '../services/phone_auth_service.dart';
-import 'home_screen.dart';
 import '../theme/app_theme.dart';
 
 class PhoneVerificationScreen extends StatefulWidget {
@@ -108,12 +108,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           ),
         );
 
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (context) => const HomeScreen(),
-          ),
-          (route) => false,
-        );
+        AppNavigator.completeSignIn(context);
       }
     } catch (e) {
       if (mounted) {
@@ -186,11 +181,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               _isResending = false;
             });
 
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(
-                builder: (context) => const HomeScreen(),
-              ),
-            );
+            AppNavigator.completeSignIn(context);
           }
         },
       );

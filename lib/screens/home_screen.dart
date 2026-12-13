@@ -4,6 +4,7 @@ import '../services/role_service.dart';
 import '../services/notification_service.dart';
 import '../utils/responsive_utils.dart';
 import 'admin_screen.dart';
+import 'community_home_screen.dart';
 import 'directory_screen.dart';
 import 'insights_screen.dart';
 import 'updates_screen.dart';
@@ -11,20 +12,28 @@ import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_paths.dart';
 import '../utils/home_nav.dart';
 import '../widgets/call_listener.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.path = AppPaths.home,
+    this.onPathChanged,
+  });
+
+  final String path;
+  final ValueChanged<String>? onPathChanged;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Web: Directory, Updates, (Admin if groupAdmin+)
-  // Mobile admin: Updates, Post, Directory
-  // Mobile member: Directory, Updates
+  // Web: Home, Directory, Updates, (Admin if groupAdmin+)
+  // Mobile admin: Home, Updates, Post, Directory
+  // Mobile member: Home, Directory, Updates
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _isLoading = true;
@@ -33,28 +42,81 @@ class _HomeScreenState extends State<HomeScreen> {
 
   HomeNav get _nav => HomeNav(hasAdminAccess: _hasAdminAccess);
 
+  bool get _pathDriven => widget.onPathChanged != null;
+
+  int _currentIndex(BuildContext context) {
+    if (!_pathDriven) {
+      return _selectedIndex;
+    }
+    final tab = AppPaths.homeTabFor(widget.path);
+    return ResponsiveUtils.useWebLayout(context)
+        ? _nav.webIndexOf(tab)
+        : _nav.mobileIndexOf(tab);
+  }
+
+  void _go(String path) {
+    if (widget.onPathChanged != null) {
+      widget.onPathChanged!(path);
+      return;
+    }
+    setState(() {
+      final tab = AppPaths.homeTabFor(path);
+      _selectedIndex = ResponsiveUtils.useWebLayout(context)
+          ? _nav.webIndexOf(tab)
+          : _nav.mobileIndexOf(tab);
+    });
+  }
+
+  void _openNotifications() {
+    if (widget.onPathChanged != null) {
+      widget.onPathChanged!(AppPaths.notifications);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     _checkAdminAccess();
   }
 
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isLoading && oldWidget.path != widget.path) {
+      final resolved = AppPaths.resolveSignedIn(
+        widget.path,
+        hasAdminAccess: _hasAdminAccess,
+      );
+      if (resolved != widget.path) {
+        widget.onPathChanged?.call(resolved);
+      }
+    }
+  }
+
   Future<void> _checkAdminAccess() async {
-    // Check if user is superadmin by email (backward compatibility)
-    if (_isSuperAdmin()) {
-      setState(() {
-        _hasAdminAccess = true;
-        _isLoading = false;
-      });
+    final hasAccess =
+        _isSuperAdmin() || await RoleService.isGroupAdmin();
+    if (!mounted) {
       return;
     }
-    
-    // Check role-based access
-    final hasAccess = await RoleService.isGroupAdmin();
     setState(() {
       _hasAdminAccess = hasAccess;
       _isLoading = false;
     });
+    final resolved = AppPaths.resolveSignedIn(
+      widget.path,
+      hasAdminAccess: hasAccess,
+    );
+    if (resolved != widget.path) {
+      widget.onPathChanged?.call(resolved);
+    }
   }
 
   bool _isSuperAdmin() {
@@ -64,6 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _screenFor(HomeNavTab tab) {
     switch (tab) {
+      case HomeNavTab.home:
+        return const CommunityHomeScreen();
       case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
       case HomeNavTab.updates:
@@ -79,13 +143,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return _nav.mobileTabs.map(_screenFor).toList();
   }
 
-  Widget _getWebScreen() {
-    return _screenFor(_nav.webTabAt(_selectedIndex));
+  Widget _getWebScreen(BuildContext context) {
+    return _screenFor(_nav.webTabAt(_currentIndex(context)));
   }
 
   List<NavigationDestination> _getMobileDestinations() {
     return _nav.mobileTabs.map((tab) {
       switch (tab) {
+        case HomeNavTab.home:
+          return const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          );
         case HomeNavTab.updates:
           return const NavigationDestination(
             icon: Icon(Icons.campaign_rounded),
@@ -113,6 +183,12 @@ class _HomeScreenState extends State<HomeScreen> {
   List<NavigationRailDestination> _getWebNavDestinations() {
     return _nav.webTabs.map((tab) {
       switch (tab) {
+        case HomeNavTab.home:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: Text('Home'),
+          );
         case HomeNavTab.directory:
           return const NavigationRailDestination(
             icon: Icon(Icons.people_outline),
@@ -141,8 +217,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  String _getAppBarTitle(bool isWeb) {
-    return isWeb ? _nav.webTitle(_selectedIndex) : _nav.mobileTitle(_selectedIndex);
+  String _getAppBarTitle(BuildContext context, bool isWeb) {
+    final index = _currentIndex(context);
+    return isWeb ? _nav.webTitle(index) : _nav.mobileTitle(index);
   }
 
   void _onMobileItemTapped(int index) {
@@ -154,23 +231,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ).then((success) {
         if (success == true) {
-          setState(() {
-            _selectedIndex = _nav.mobileTabs.indexOf(HomeNavTab.updates);
-          });
+          _go(AppPaths.updates);
         }
       });
       return;
     }
 
-    setState(() {
-      _selectedIndex = index;
-    });
+    _go(AppPaths.pathForHomeTab(_nav.mobileTabAt(index)));
   }
 
   void _onWebItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
+    _go(AppPaths.pathForHomeTab(_nav.webTabAt(index)));
   }
 
   void _showCreatePostModal() {
@@ -184,9 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ).then((success) {
       if (success == true) {
-        setState(() {
-          _selectedIndex = _nav.webTabs.indexOf(HomeNavTab.updates);
-        });
+        _go(AppPaths.updates);
       }
     });
   }
@@ -308,9 +377,6 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () async {
               Navigator.pop(context); // Close dialog
               await FirebaseService.signOut();
-              if (context.mounted) {
-                Navigator.of(context).pushReplacementNamed('/login');
-              }
             },
             child: const Text(
               'Logout',
@@ -324,6 +390,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildWebLayout(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final index = _currentIndex(context);
     
     return Scaffold(
       body: Column(
@@ -339,11 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 // Prarobdho 95 logo/title - clickable to go home
                 InkWell(
-                  onTap: () {
-                    setState(() {
-                      _selectedIndex = 0; // Go to Directory (home)
-                    });
-                  },
+                  onTap: () => _go(AppPaths.home),
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -381,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const Spacer(),
-                if (_nav.showCreatePostOnWeb(_selectedIndex))
+                if (_nav.showCreatePostOnWeb(index))
                   TextButton.icon(
                     onPressed: _showCreatePostModal,
                     icon: const Icon(Icons.add, color: Colors.white),
@@ -427,14 +490,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                     },
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const NotificationsScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: _openNotifications,
                   tooltip: 'Notifications',
                 ),
                 const SizedBox(width: 8),
@@ -463,7 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               children: [
                 NavigationRail(
-                  selectedIndex: _selectedIndex,
+                  selectedIndex: index,
                   onDestinationSelected: _onWebItemTapped,
                   labelType: NavigationRailLabelType.all,
                   trailing: Expanded(
@@ -499,13 +555,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Row(
                           children: [
                             Icon(
-                              _getPageIcon(),
+                              _getPageIcon(context),
                               color: AppTheme.primaryColor,
                               size: 24,
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              _getAppBarTitle(true),
+                              _getAppBarTitle(context, true),
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
@@ -517,7 +573,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       // Page content
                       Expanded(
-                        child: _getWebScreen(),
+                        child: _getWebScreen(context),
                       ),
                     ],
                   ),
@@ -530,8 +586,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  IconData _getPageIcon() {
-    switch (_nav.webTabAt(_selectedIndex)) {
+  IconData _getPageIcon(BuildContext context) {
+    switch (_nav.webTabAt(_currentIndex(context))) {
+      case HomeNavTab.home:
+        return Icons.home;
       case HomeNavTab.directory:
         return Icons.people;
       case HomeNavTab.updates:
@@ -547,10 +605,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final screens = _getMobileScreens();
     final destinations = _getMobileDestinations();
+    final index = _currentIndex(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_getAppBarTitle(false)),
+        title: Text(_getAppBarTitle(context, false)),
         actions: [
           // Notification bell icon with badge
           IconButton(
@@ -592,14 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const NotificationsScreen(),
-                ),
-              );
-            },
+            onPressed: _openNotifications,
             tooltip: 'Notifications',
           ),
           // Profile dropdown (with Insights, Admin, Logout for mobile)
@@ -624,9 +676,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: screens[_selectedIndex],
+      body: screens[index],
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
+        selectedIndex: index,
         onDestinationSelected: _onMobileItemTapped,
         destinations: destinations,
       ),
@@ -734,22 +786,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     builder: (context) => InsightsScreen(
                       onGroupSelected: (group) {
                         Navigator.pop(context);
-                        setState(() => _selectedIndex = 2);
+                        _go(AppPaths.directory);
                         _directoryKey.currentState?.applyGroupFilter(group);
                       },
                       onProfessionSelected: (profession) {
                         Navigator.pop(context);
-                        setState(() => _selectedIndex = 2);
+                        _go(AppPaths.directory);
                         _directoryKey.currentState?.applyProfessionFilter(profession);
                       },
                       onDistrictSelected: (district) {
                         Navigator.pop(context);
-                        setState(() => _selectedIndex = 2);
+                        _go(AppPaths.directory);
                         _directoryKey.currentState?.applyDistrictFilter(district);
                       },
                       onBloodGroupSelected: (bloodGroup) {
                         Navigator.pop(context);
-                        setState(() => _selectedIndex = 2);
+                        _go(AppPaths.directory);
                         _directoryKey.currentState?.applyBloodGroupFilter(bloodGroup);
                       },
                     ),

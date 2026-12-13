@@ -773,9 +773,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     if (confirmed == true && mounted) {
                       await FirebaseService.signOut();
-                      if (mounted) {
-                        Navigator.of(context).pushReplacementNamed('/');
-                      }
                     }
                   },
                   icon: const Icon(Icons.logout),

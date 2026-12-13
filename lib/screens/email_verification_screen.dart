@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
+import '../app_navigator.dart';
 import '../services/auth_service.dart';
 import '../services/firebase_service.dart';
 import 'set_password_screen.dart';
-import 'home_screen.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final String email;
@@ -243,12 +243,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   );
 
                   if (mounted) {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        builder: (context) => const HomeScreen(),
-                      ),
-                      (route) => false,
-                    );
+                    AppNavigator.completeSignIn(context);
                   }
                 } catch (e) {
                   if (mounted) {

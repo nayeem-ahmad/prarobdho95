@@ -5,12 +5,18 @@ void main() {
   group('member', () {
     const nav = HomeNav(hasAdminAccess: false);
 
-    test('web tabs are Directory then Updates', () {
-      expect(nav.webTabs, [HomeNavTab.directory, HomeNavTab.updates]);
+    test('web tabs are Home, Directory, Updates', () {
+      expect(
+        nav.webTabs,
+        [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates],
+      );
     });
 
-    test('mobile tabs are Directory then Updates', () {
-      expect(nav.mobileTabs, [HomeNavTab.directory, HomeNavTab.updates]);
+    test('mobile tabs are Home, Directory, Updates', () {
+      expect(
+        nav.mobileTabs,
+        [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates],
+      );
     });
 
     test('cannot post or open Admin', () {
@@ -20,40 +26,53 @@ void main() {
     });
 
     test('does not show Create Post on the Updates tab', () {
-      expect(nav.showCreatePostOnWeb(1), isFalse);
+      expect(nav.showCreatePostOnWeb(2), isFalse);
     });
 
-    test('web index 1 is the Updates feed', () {
-      expect(nav.webTabAt(1), HomeNavTab.updates);
-      expect(nav.webTitle(1), 'Updates');
+    test('web index 1 is Directory and 2 is Updates', () {
+      expect(nav.webTabAt(0), HomeNavTab.home);
+      expect(nav.webTitle(0), 'Home');
+      expect(nav.webTabAt(1), HomeNavTab.directory);
+      expect(nav.webTabAt(2), HomeNavTab.updates);
+      expect(nav.webTitle(2), 'Updates');
     });
   });
 
   group('admin', () {
     const nav = HomeNav(hasAdminAccess: true);
 
-    test('web tabs keep Directory, Updates, Admin', () {
+    test('web tabs keep Home, Directory, Updates, Admin', () {
       expect(
         nav.webTabs,
-        [HomeNavTab.directory, HomeNavTab.updates, HomeNavTab.admin],
+        [
+          HomeNavTab.home,
+          HomeNavTab.directory,
+          HomeNavTab.updates,
+          HomeNavTab.admin,
+        ],
       );
     });
 
-    test('mobile tabs keep Updates, Post, Directory', () {
+    test('mobile tabs keep Home, Updates, Post, Directory', () {
       expect(
         nav.mobileTabs,
-        [HomeNavTab.updates, HomeNavTab.post, HomeNavTab.directory],
+        [
+          HomeNavTab.home,
+          HomeNavTab.updates,
+          HomeNavTab.post,
+          HomeNavTab.directory,
+        ],
       );
     });
 
     test('can post from the Updates tab on web', () {
       expect(nav.canPost, isTrue);
-      expect(nav.showCreatePostOnWeb(1), isTrue);
+      expect(nav.showCreatePostOnWeb(2), isTrue);
       expect(nav.showCreatePostOnWeb(0), isFalse);
     });
 
-    test('mobile index 1 is the Post action', () {
-      expect(nav.isMobilePostTab(1), isTrue);
+    test('mobile index 2 is the Post action', () {
+      expect(nav.isMobilePostTab(2), isTrue);
       expect(nav.isMobilePostTab(0), isFalse);
     });
   });
