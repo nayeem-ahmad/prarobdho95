@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../models/post.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
+import '../services/role_service.dart';
+import '../theme/app_theme.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
 import 'user_detail_screen.dart';
@@ -19,9 +21,11 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   final _scrollController = ScrollController();
   
   final List<Post> _posts = [];
+  final List<Post> _scheduledPosts = [];
   bool _isLoading = false;
   bool _hasMore = true;
   bool _isInitialLoad = true;
+  bool _isAdmin = false;
   String? _lastPostId;
   
   static const int _pageSize = 10;
@@ -29,8 +33,15 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   @override
   void initState() {
     super.initState();
-    _loadInitialPosts();
+    _bootstrap();
     _scrollController.addListener(_onScroll);
+  }
+
+  Future<void> _bootstrap() async {
+    final isAdmin = await RoleService.isAdmin();
+    if (!mounted) return;
+    setState(() => _isAdmin = isAdmin);
+    await _loadInitialPosts();
   }
 
   @override
@@ -55,12 +66,21 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     });
 
     try {
-      final posts = await PostService.getPaginatedPosts(limit: _pageSize);
+      final postsFuture = PostService.getPaginatedPosts(limit: _pageSize);
+      final scheduledFuture = _isAdmin
+          ? PostService.getScheduledPosts()
+          : Future.value(<Post>[]);
+      final posts = await postsFuture;
+      final scheduled = await scheduledFuture;
       
       if (mounted) {
         setState(() {
-          _posts.clear();
-          _posts.addAll(posts);
+          _posts
+            ..clear()
+            ..addAll(posts);
+          _scheduledPosts
+            ..clear()
+            ..addAll(scheduled);
           _hasMore = posts.length >= _pageSize;
           _lastPostId = posts.isNotEmpty ? posts.last.id : null;
           _isLoading = false;
@@ -133,7 +153,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       );
     }
 
-    if (_posts.isEmpty) {
+    if (_posts.isEmpty && _scheduledPosts.isEmpty) {
       return Scaffold(
         body: RefreshIndicator(
           onRefresh: _refreshPosts,
@@ -182,65 +202,109 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   Widget _buildPostsView(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = kIsWeb && screenWidth >= 900;
+    final crossAxisCount =
+        screenWidth >= 1200 ? 3 : (screenWidth >= 900 ? 2 : 1);
 
-    if (isDesktop) {
-      // Desktop: 3-column grid
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final crossAxisCount = screenWidth >= 1200 ? 3 : (screenWidth >= 900 ? 2 : 1);
-          return GridView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(16),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 0.75, // Adjust based on content
-            ),
-            itemCount: _posts.length + (_hasMore ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index >= _posts.length) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              final post = _posts[index];
-              return _DesktopPostCard(
-                post: post,
-                currentUserUid: _currentUser?.uid ?? '',
-                onLike: () => _handleLike(post),
-                onComment: () => _handleComment(post),
-                onEdit: () => _handleEdit(post),
-                onDelete: () => _handleDelete(post),
-              );
-            },
-          );
-        },
-      );
-    }
-
-    // Mobile: single column list
-    return ListView.builder(
+    return CustomScrollView(
       controller: _scrollController,
-      padding: EdgeInsets.zero,
-      itemCount: _posts.length + (_hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= _posts.length) {
-          return const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        if (_scheduledPosts.isNotEmpty)
+          SliverToBoxAdapter(child: _buildScheduledSection()),
+        if (isDesktop)
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 0.75,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final post = _posts[index];
+                  return _DesktopPostCard(
+                    post: post,
+                    currentUserUid: _currentUser?.uid ?? '',
+                    isAdmin: _isAdmin,
+                    onLike: () => _handleLike(post),
+                    onComment: () => _handleComment(post),
+                    onEdit: () => _handleEdit(post),
+                    onDelete: () => _handleDelete(post),
+                  );
+                },
+                childCount: _posts.length,
+              ),
+            ),
+          )
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final post = _posts[index];
+                return _PostCard(
+                  post: post,
+                  currentUserUid: _currentUser?.uid ?? '',
+                  isAdmin: _isAdmin,
+                  onLike: () => _handleLike(post),
+                  onComment: () => _handleComment(post),
+                  onEdit: () => _handleEdit(post),
+                  onDelete: () => _handleDelete(post),
+                );
+              },
+              childCount: _posts.length,
+            ),
+          ),
+        if (_hasMore)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      ],
+    );
+  }
 
-        final post = _posts[index];
-        return _PostCard(
-          post: post,
-          currentUserUid: _currentUser?.uid ?? '',
-          onLike: () => _handleLike(post),
-          onComment: () => _handleComment(post),
-          onEdit: () => _handleEdit(post),
-          onDelete: () => _handleDelete(post),
-        );
-      },
+  Widget _buildScheduledSection() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'SCHEDULED',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+              color: AppTheme.primaryColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ..._scheduledPosts.map((post) {
+            final isOwnPost = post.authorUid == _currentUser?.uid;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(
+                  post.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(post.scheduledSubtitle),
+                trailing: _PostOverflowMenu(
+                  isOwnPost: isOwnPost,
+                  isAdmin: _isAdmin,
+                  onEdit: () => _handleEdit(post),
+                  onDelete: () => _handleDelete(post),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
     );
   }
 
@@ -274,9 +338,8 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       ),
     );
 
-    // Refresh if needed
     if (result == true && mounted) {
-      setState(() {});
+      await _refreshPosts();
     }
   }
 
@@ -290,9 +353,8 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       ),
     );
 
-    // Refresh if edit was successful
     if (result == true && mounted) {
-      setState(() {});
+      await _refreshPosts();
     }
   }
 
@@ -323,6 +385,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Post deleted')),
           );
+          await _refreshPosts();
         }
       } catch (e) {
         if (mounted) {
@@ -338,6 +401,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
 class _PostCard extends StatefulWidget {
   final Post post;
   final String currentUserUid;
+  final bool isAdmin;
   final VoidCallback onLike;
   final VoidCallback onComment;
   final VoidCallback onEdit;
@@ -346,6 +410,7 @@ class _PostCard extends StatefulWidget {
   const _PostCard({
     required this.post,
     required this.currentUserUid,
+    required this.isAdmin,
     required this.onLike,
     required this.onComment,
     required this.onEdit,
@@ -415,40 +480,12 @@ class _PostCardState extends State<_PostCard> {
                     ],
                   ),
                 ),
-                if (isOwnPost)
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert),
-                    tooltip: 'Post options',
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        widget.onEdit();
-                      } else if (value == 'delete') {
-                        widget.onDelete();
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.edit_outlined, size: 20),
-                            SizedBox(width: 12),
-                            Text('Edit'),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                            SizedBox(width: 12),
-                            Text('Delete', style: TextStyle(color: Colors.red)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                _PostOverflowMenu(
+                  isOwnPost: isOwnPost,
+                  isAdmin: widget.isAdmin,
+                  onEdit: widget.onEdit,
+                  onDelete: widget.onDelete,
+                ),
               ],
             ),
           ),
@@ -728,6 +765,7 @@ class _PostCardState extends State<_PostCard> {
 class _DesktopPostCard extends StatefulWidget {
   final Post post;
   final String currentUserUid;
+  final bool isAdmin;
   final VoidCallback onLike;
   final VoidCallback onComment;
   final VoidCallback onEdit;
@@ -736,6 +774,7 @@ class _DesktopPostCard extends StatefulWidget {
   const _DesktopPostCard({
     required this.post,
     required this.currentUserUid,
+    required this.isAdmin,
     required this.onLike,
     required this.onComment,
     required this.onEdit,
@@ -835,41 +874,13 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
                             ],
                           ),
                         ),
-                        if (isOwnPost)
-                          PopupMenuButton<String>(
-                            icon: Icon(Icons.more_vert, size: 18, color: Colors.grey[600]),
-                            tooltip: 'Post options',
-                            padding: EdgeInsets.zero,
-                            onSelected: (value) {
-                              if (value == 'edit') {
-                                widget.onEdit();
-                              } else if (value == 'delete') {
-                                widget.onDelete();
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              const PopupMenuItem(
-                                value: 'edit',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.edit_outlined, size: 20),
-                                    SizedBox(width: 12),
-                                    Text('Edit'),
-                                  ],
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                                    SizedBox(width: 12),
-                                    Text('Delete', style: TextStyle(color: Colors.red)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                        _PostOverflowMenu(
+                          isOwnPost: isOwnPost,
+                          isAdmin: widget.isAdmin,
+                          onEdit: widget.onEdit,
+                          onDelete: widget.onDelete,
+                          iconSize: 18,
+                        ),
                       ],
                     ),
 
@@ -1162,6 +1173,64 @@ class _FullScreenImageView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PostOverflowMenu extends StatelessWidget {
+  final bool isOwnPost;
+  final bool isAdmin;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final double? iconSize;
+
+  const _PostOverflowMenu({
+    required this.isOwnPost,
+    required this.isAdmin,
+    required this.onEdit,
+    required this.onDelete,
+    this.iconSize,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isOwnPost && !isAdmin) {
+      return const SizedBox.shrink();
+    }
+
+    return PopupMenuButton<String>(
+      icon: Icon(Icons.more_vert, size: iconSize),
+      tooltip: 'Post options',
+      onSelected: (value) {
+        if (value == 'edit') {
+          onEdit();
+        } else if (value == 'delete') {
+          onDelete();
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 20),
+              SizedBox(width: 12),
+              Text('Edit'),
+            ],
+          ),
+        ),
+        if (isOwnPost)
+          const PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                SizedBox(width: 12),
+                Text('Delete', style: TextStyle(color: Colors.red)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
