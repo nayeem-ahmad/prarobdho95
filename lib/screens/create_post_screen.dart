@@ -4,8 +4,10 @@ import 'package:image_picker/image_picker.dart';
 import '../services/cloudinary_service.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
+import '../services/role_service.dart';
 import '../models/post.dart';
 import '../widgets/member_tag_selector.dart';
+import '../widgets/post_date_time_field.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final bool isModal;
@@ -24,7 +26,23 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Uint8List? _selectedImageBytes;
   bool _isSubmitting = false;
   bool _isUploadingImage = false;
+  bool _isAdmin = false;
   List<TaggedMember> _taggedMembers = [];
+  late DateTime _postDateTime;
+
+  @override
+  void initState() {
+    super.initState();
+    _postDateTime = DateTime.now();
+    _loadAdmin();
+  }
+
+  Future<void> _loadAdmin() async {
+    final isAdmin = await RoleService.isAdmin();
+    if (mounted) {
+      setState(() => _isAdmin = isAdmin);
+    }
+  }
 
   @override
   void dispose() {
@@ -119,6 +137,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
+
+            if (_isAdmin) ...[
+              PostDateTimeField(
+                value: _postDateTime,
+                onChanged: (value) => setState(() => _postDateTime = value),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Gallery, Camera, and Tag buttons in same row
             Row(
@@ -356,6 +382,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         authorName: _currentUser.displayName ?? 'User',
         authorPhotoUrl: _currentUser.photoURL,
         taggedMembers: _taggedMembers,
+        createdAt: _isAdmin ? _postDateTime : null,
       );
 
       if (mounted) {
