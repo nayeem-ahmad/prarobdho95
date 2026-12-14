@@ -63,6 +63,16 @@ function adminDb() {
     .firestore();
 }
 
+function groupAdminDb() {
+  return testEnv
+    .authenticatedContext('groupAdmin1', { email: 'ga@example.com' })
+    .firestore();
+}
+
+function tomorrow() {
+  return new Date(Date.now() + 24 * 60 * 60 * 1000);
+}
+
 test('signed-in member can list all users for the directory', async () => {
   await assertSucceeds(memberDb().collection('users').get());
 });
@@ -97,12 +107,12 @@ test('unauthenticated caller can look up one user by email', async () => {
   );
 });
 
-function samplePost(authorUid) {
+function samplePost(authorUid, createdAt = new Date()) {
   return {
     authorUid,
     authorName: 'Author',
     text: 'Hello alumni',
-    createdAt: new Date(),
+    createdAt,
     likedBy: [],
     commentsCount: 0,
     taggedMembers: [],
@@ -127,10 +137,87 @@ test('admin can create their own post', async () => {
 });
 
 test('group admin can create their own post', async () => {
-  const db = testEnv
-    .authenticatedContext('groupAdmin1', { email: 'ga@example.com' })
-    .firestore();
-  await assertSucceeds(db.collection('posts').add(samplePost('groupAdmin1')));
+  await assertSucceeds(groupAdminDb().collection('posts').add(samplePost('groupAdmin1')));
+});
+
+test('member cannot read a future post', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('future-read').set(
+      samplePost('admin1', tomorrow()),
+    );
+  });
+  await assertFails(memberDb().collection('posts').doc('future-read').get());
+  await assertSucceeds(adminDb().collection('posts').doc('future-read').get());
+});
+
+test('member can list live posts with createdAt filter', async () => {
+  await assertSucceeds(
+    memberDb()
+      .collection('posts')
+      .where('createdAt', '<=', new Date())
+      .orderBy('createdAt', 'desc')
+      .get(),
+  );
+});
+
+test('member cannot list all posts without createdAt filter', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('future-list').set(
+      samplePost('admin1', tomorrow()),
+    );
+  });
+  await assertFails(memberDb().collection('posts').get());
+  await assertFails(
+    memberDb().collection('posts').orderBy('createdAt', 'desc').get(),
+  );
+});
+
+test('author cannot change createdAt', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('ga-post').set(
+      samplePost('groupAdmin1'),
+    );
+  });
+  await assertFails(
+    groupAdminDb().collection('posts').doc('ga-post').update({
+      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    }),
+  );
+  await assertSucceeds(
+    groupAdminDb().collection('posts').doc('ga-post').update({ text: 'Edited' }),
+  );
+});
+
+test('group admin cannot create a future post', async () => {
+  await assertFails(
+    groupAdminDb().collection('posts').add(samplePost('groupAdmin1', tomorrow())),
+  );
+});
+
+test('admin can create a future post and update createdAt', async () => {
+  const ref = await assertSucceeds(
+    adminDb().collection('posts').add(samplePost('admin1', tomorrow())),
+  );
+  await assertSucceeds(
+    adminDb().collection('posts').doc(ref.id).update({
+      createdAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+    }),
+  );
+});
+
+test('member cannot read a post moved into the future', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('will-hide').set(
+      samplePost('admin1'),
+    );
+  });
+  await assertSucceeds(memberDb().collection('posts').doc('will-hide').get());
+  await assertSucceeds(
+    adminDb().collection('posts').doc('will-hide').update({
+      createdAt: tomorrow(),
+    }),
+  );
+  await assertFails(memberDb().collection('posts').doc('will-hide').get());
 });
 
 test('signed-in member can read Home content', async () => {

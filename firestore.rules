@@ -67,18 +67,31 @@ service cloud.firestore {
     
     // Social Posts collection (Updates feature)
     match /posts/{postId} {
-      // Anyone authenticated can read posts
-      allow read: if isAuthenticated();
+      // 2-minute slack so client now vs request.time does not fail member queries
+      function isLivePost() {
+        return resource.data.createdAt <= request.time + duration.value(2, 'm');
+      }
+      function willBeLive() {
+        return request.resource.data.createdAt <= request.time + duration.value(2, 'm');
+      }
+
+      // Members read live posts; admins can also read scheduled (future) posts
+      allow read: if isAuthenticated() && (isLivePost() || isAdmin());
       
-      // Group admins and above can create their own posts
+      // Group admins and above can create their own posts.
+      // Only admins may create a post dated in the future.
       allow create: if isGroupAdmin() &&
-                     request.auth.uid == request.resource.data.authorUid;
+                     request.auth.uid == request.resource.data.authorUid &&
+                     (willBeLive() || isAdmin());
       
-      // Users can update their own posts (for likedBy array)
-      // Also allow if only likedBy field is being modified
-      allow update: if isAuthenticated() && 
-                     (request.auth.uid == resource.data.authorUid ||
-                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])));
+      // Admins can update any post (including createdAt).
+      // Authors can update their own posts but cannot change createdAt.
+      // Anyone authenticated can update likedBy only.
+      allow update: if isAuthenticated() &&
+                     (isAdmin() ||
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']) ||
+                      (request.auth.uid == resource.data.authorUid &&
+                       request.resource.data.createdAt == resource.data.createdAt));
       
       // Users can only delete their own posts
       allow delete: if isAuthenticated() && 
