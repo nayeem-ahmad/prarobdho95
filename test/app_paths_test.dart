@@ -10,7 +10,7 @@ void main() {
     expect(AppPaths.normalize(''), AppPaths.home);
   });
 
-  test('signed-in members can open Updates and Notifications', () {
+  test('signed-in members can open Updates, Notifications, and Suggestions', () {
     expect(
       AppPaths.resolveSignedIn('/updates', hasAdminAccess: false),
       AppPaths.updates,
@@ -19,6 +19,19 @@ void main() {
       AppPaths.resolveSignedIn('/notifications', hasAdminAccess: false),
       AppPaths.notifications,
     );
+    expect(
+      AppPaths.resolveSignedIn('/suggestions', hasAdminAccess: false),
+      AppPaths.suggestions,
+    );
+  });
+
+  test('suggestions is a signed-in overlay like notifications', () {
+    expect(AppPaths.showsSuggestions('/suggestions'), isTrue);
+    expect(AppPaths.showsSuggestions('/suggestions/'), isTrue);
+    expect(AppPaths.showsSuggestions('/notifications'), isFalse);
+    expect(AppPaths.keepsHomePath('/suggestions'), isTrue);
+    expect(AppPaths.keepsHomePath('/notifications'), isTrue);
+    expect(AppPaths.keepsHomePath('/directory'), isFalse);
   });
 
   test('signed-in members are sent from Admin to Home', () {

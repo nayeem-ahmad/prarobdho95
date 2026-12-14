@@ -568,3 +568,148 @@ test('new user cannot create an approved profile', async () => {
   );
 });
 
+function sampleSuggestion(authorUid, extra = {}) {
+  return {
+    authorUid,
+    authorName: 'Member',
+    text: 'Hold a reunion in Dhaka',
+    createdAt: new Date(),
+    upvotedBy: [],
+    status: 'open',
+    ...extra,
+  };
+}
+
+function member2Db() {
+  return testEnv
+    .authenticatedContext('member2', { email: 'other@example.com' })
+    .firestore();
+}
+
+test('approved member can create and read suggestions', async () => {
+  const ref = await assertSucceeds(
+    memberDb().collection('suggestions').add(sampleSuggestion('member1')),
+  );
+  await assertSucceeds(member2Db().collection('suggestions').doc(ref.id).get());
+  await assertSucceeds(memberDb().collection('suggestions').get());
+});
+
+test('pending and signed-out users cannot read or create suggestions', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('pub').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  await assertFails(pendingDb().collection('suggestions').get());
+  await assertFails(pendingDb().collection('suggestions').doc('pub').get());
+  await assertFails(
+    pendingDb().collection('suggestions').add(sampleSuggestion('pending1')),
+  );
+  await assertFails(
+    testEnv.unauthenticatedContext().firestore().collection('suggestions').get(),
+  );
+});
+
+test('member can upvote only their own uid and cannot mark done', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('vote1').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  await assertSucceeds(
+    member2Db().collection('suggestions').doc('vote1').update({
+      upvotedBy: ['member2'],
+    }),
+  );
+  await assertFails(
+    member2Db().collection('suggestions').doc('vote1').update({
+      status: 'done',
+    }),
+  );
+});
+
+test('admin can mark a suggestion done; group admin cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('done1').set(
+      sampleSuggestion('member1'),
+    );
+    await ctx.firestore().collection('suggestions').doc('done2').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  await assertSucceeds(
+    adminDb().collection('suggestions').doc('done1').update({
+      status: 'done',
+      resolvedByUid: 'admin1',
+      resolvedByName: 'Admin',
+    }),
+  );
+  await assertFails(
+    groupAdminDb().collection('suggestions').doc('done2').update({
+      status: 'done',
+    }),
+  );
+});
+
+test('admin can comment; members and group admins cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('cmt').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  await assertFails(
+    memberDb().collection('suggestions').doc('cmt').collection('comments').add({
+      authorUid: 'member1',
+      authorName: 'Member',
+      text: 'I agree',
+      createdAt: new Date(),
+    }),
+  );
+  await assertFails(
+    groupAdminDb()
+      .collection('suggestions')
+      .doc('cmt')
+      .collection('comments')
+      .add({
+        authorUid: 'groupAdmin1',
+        authorName: 'Group Admin',
+        text: 'Noted',
+        createdAt: new Date(),
+      }),
+  );
+  await assertSucceeds(
+    adminDb()
+      .collection('suggestions')
+      .doc('cmt')
+      .collection('comments')
+      .add({
+        authorUid: 'admin1',
+        authorName: 'Admin',
+        text: "We'll look at venues.",
+        createdAt: new Date(),
+      }),
+  );
+  await assertSucceeds(
+    member2Db().collection('suggestions').doc('cmt').collection('comments').get(),
+  );
+});
+
+test('author can delete an open suggestion but not a done one', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('suggestions').doc('open-own').set(
+      sampleSuggestion('member1'),
+    );
+    await db.collection('suggestions').doc('done-own').set(
+      sampleSuggestion('member1', { status: 'done' }),
+    );
+    await db.collection('suggestions').doc('open-other').set(
+      sampleSuggestion('member2'),
+    );
+  });
+  await assertSucceeds(memberDb().collection('suggestions').doc('open-own').delete());
+  await assertFails(memberDb().collection('suggestions').doc('done-own').delete());
+  await assertFails(memberDb().collection('suggestions').doc('open-other').delete());
+  await assertSucceeds(adminDb().collection('suggestions').doc('done-own').delete());
+});
+

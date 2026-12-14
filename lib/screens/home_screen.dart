@@ -10,6 +10,7 @@ import 'insights_screen.dart';
 import 'updates_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
+import 'suggestions_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
@@ -78,6 +79,19 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => const NotificationsScreen(),
+      ),
+    );
+  }
+
+  void _openSuggestions() {
+    if (widget.onPathChanged != null) {
+      widget.onPathChanged!(AppPaths.suggestions);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SuggestionsScreen(),
       ),
     );
   }
@@ -454,6 +468,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.add, color: Colors.white),
                     label: const Text('Create Post', style: TextStyle(color: Colors.white)),
                   ),
+                IconButton(
+                  icon: const Icon(Icons.lightbulb_outline, color: Colors.white),
+                  onPressed: _openSuggestions,
+                  tooltip: 'Suggestions',
+                ),
                 // Notification bell icon with badge
                 IconButton(
                   icon: StreamBuilder<int>(
@@ -615,6 +634,11 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(_getAppBarTitle(context, false)),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.lightbulb_outline),
+            onPressed: _openSuggestions,
+            tooltip: 'Suggestions',
+          ),
           // Notification bell icon with badge
           IconButton(
             icon: StreamBuilder<int>(
