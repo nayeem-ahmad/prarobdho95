@@ -44,6 +44,12 @@ before(async () => {
       displayName: 'Group Admin',
       group: '6',
     });
+    await db.collection('users').doc('pending1').set({
+      email: 'pending@example.com',
+      role: 'member',
+      displayName: 'Pending One',
+      approvalStatus: 'pending',
+    });
   });
 });
 
@@ -69,6 +75,12 @@ function groupAdminDb() {
     .firestore();
 }
 
+function pendingDb() {
+  return testEnv
+    .authenticatedContext('pending1', { email: 'pending@example.com' })
+    .firestore();
+}
+
 function tomorrow() {
   return new Date(Date.now() + 24 * 60 * 60 * 1000);
 }
@@ -79,6 +91,14 @@ test('signed-in member can list all users for the directory', async () => {
 
 test('signed-in member can read another member profile', async () => {
   await assertSucceeds(memberDb().collection('users').doc('member2').get());
+});
+
+test('signed-in member can update own profile fields', async () => {
+  await assertSucceeds(
+    memberDb().collection('users').doc('member1').update({
+      displayName: 'Member One Updated',
+    }),
+  );
 });
 
 test('signed-in member cannot update another member profile', async () => {
@@ -312,6 +332,78 @@ test('group admin cannot write Home content', async () => {
 test('admin can write Home content', async () => {
   await assertSucceeds(
     adminDb().collection('siteContent').doc('home').set({ sections: [] }),
+  );
+});
+
+test('pending user cannot list the directory', async () => {
+  await assertFails(pendingDb().collection('users').get());
+});
+
+test('pending user can read own profile and not another member', async () => {
+  await assertSucceeds(pendingDb().collection('users').doc('pending1').get());
+  await assertFails(pendingDb().collection('users').doc('member2').get());
+});
+
+test('pending user cannot read Home content', async () => {
+  await assertFails(pendingDb().collection('siteContent').doc('home').get());
+});
+
+test('pending user cannot self-approve', async () => {
+  await assertFails(
+    pendingDb().collection('users').doc('pending1').update({
+      approvalStatus: 'approved',
+    }),
+  );
+});
+
+test('pending user can submit profile fields', async () => {
+  await assertSucceeds(
+    pendingDb().collection('users').doc('pending1').update({
+      studentId: '95301023',
+      displayName: 'Pending One',
+      department: 'CSE',
+      profileSubmitted: true,
+    }),
+  );
+});
+
+test('pending user can create a join request', async () => {
+  await assertSucceeds(
+    pendingDb().collection('joinRequests').doc('pending1').set({
+      email: 'pending@example.com',
+      displayName: 'Pending One',
+      studentId: '95301023',
+      department: 'CSE',
+      status: 'pending',
+    }),
+  );
+});
+
+test('member cannot list join requests', async () => {
+  await assertFails(memberDb().collection('joinRequests').get());
+});
+
+test('admin can list join requests', async () => {
+  await assertSucceeds(adminDb().collection('joinRequests').get());
+});
+
+test('new user cannot create an approved profile', async () => {
+  const db = testEnv
+    .authenticatedContext('newbie', { email: 'new@example.com' })
+    .firestore();
+  await assertFails(
+    db.collection('users').doc('newbie').set({
+      email: 'new@example.com',
+      role: 'member',
+      approvalStatus: 'approved',
+    }),
+  );
+  await assertSucceeds(
+    db.collection('users').doc('newbie').set({
+      email: 'new@example.com',
+      role: 'member',
+      approvalStatus: 'pending',
+    }),
   );
 });
 

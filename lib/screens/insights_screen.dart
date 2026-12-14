@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../models/membership_access.dart';
 import '../models/notice.dart';
 import '../services/firebase_service.dart';
 import '../services/notice_service.dart';
@@ -47,7 +48,11 @@ class InsightsScreen extends StatelessWidget {
                   return _ErrorSection(error: snapshot.error.toString());
                 }
 
-                final docs = snapshot.data?.docs ?? [];
+                final docs = (snapshot.data?.docs ?? []).where((doc) {
+                  return MembershipAccess.isVisibleInDirectory(
+                    doc.data() as Map<String, dynamic>,
+                  );
+                }).toList();
                 if (docs.isEmpty) {
                   return const _EmptyStateSection();
                 }

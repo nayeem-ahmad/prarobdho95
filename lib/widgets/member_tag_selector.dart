@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/membership_access.dart';
 import '../models/post.dart';
 
 /// Widget to select members to tag in a post
@@ -144,6 +145,9 @@ class _MemberTagSelectorState extends State<MemberTagSelector> {
                   // Filter members based on search query
                   final filteredMembers = allMembers.where((doc) {
                     final data = doc.data() as Map<String, dynamic>;
+                    if (!MembershipAccess.isVisibleInDirectory(data)) {
+                      return false;
+                    }
                     final name = (data['displayName'] ?? '').toString().toLowerCase();
                     final studentId = (data['studentId'] ?? '').toString().toLowerCase();
                     

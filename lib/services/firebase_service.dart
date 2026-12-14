@@ -4,8 +4,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:typed_data';
+import '../models/membership_access.dart';
 import 'cloudinary_service.dart';
-import 'post_service.dart';
+import 'membership_service.dart';
 
 /// Firebase service to handle authentication, database, and messaging
 class FirebaseService {
@@ -117,70 +118,14 @@ class FirebaseService {
         print('✅ Firebase sign-in successful: ${userCredential.user?.email}');
       }
 
-      // Check for existing user by email to connect Google sign-in to existing member
       final user = userCredential.user!;
-      final email = user.email!.toLowerCase();
-      print('🔍 Checking for existing user with email: $email');
-
-      final existingUserQuery = await _firestore
-          .collection('users')
-          .where('email', isEqualTo: email)
-          .limit(1)
-          .get();
-
-      if (existingUserQuery.docs.isNotEmpty) {
-        // Existing user found, connect by creating profile under UID
-        final existingDoc = existingUserQuery.docs.first;
-        final existingData = existingDoc.data();
-        print('✅ Found existing user: ${existingData['displayName']} (${existingData['studentId'] ?? 'no student ID'})');
-
-        // Create/update profile under the Firebase UID
-        await _firestore.collection('users').doc(user.uid).set({
-          ...existingData,
-          'email': email, // Ensure email is set
-          'displayName': user.displayName ?? existingData['displayName'],
-          'photoUrl': user.photoURL ?? existingData['photoUrl'],
-          'uid': user.uid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-
-        // Mark the old document as merged
-        await existingDoc.reference.update({
-          'mergedToUid': user.uid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-
-        print('✅ Connected existing user to Firebase UID: $email');
-
-        // Create a welcome post for the connected member
-        await PostService.createMemberActivityPost(
-          memberUid: user.uid,
-          memberName: user.displayName ?? existingData['displayName'] ?? 'A member',
-          memberStudentId: existingData['studentId'],
-          memberPhotoUrl: user.photoURL ?? existingData['photoUrl'],
-          type: 'joined',
-        );
-        print('✅ Welcome post created for connected member');
-      } else {
-        // No existing user, create new profile
-        print('🔵 No existing user found, creating new profile...');
-        await createUserProfile(
-          uid: user.uid,
-          email: email,
-          displayName: user.displayName,
-          photoUrl: user.photoURL,
-        );
-        print('✅ Created new user profile for email: $email');
-
-        // Create a welcome post for the new member
-        await PostService.createMemberActivityPost(
-          memberUid: user.uid,
-          memberName: user.displayName ?? 'A new member',
-          memberStudentId: null,
-          memberPhotoUrl: user.photoURL,
-          type: 'joined',
-        );
-        print('✅ Welcome post created for new member');
+      print('🔍 Ensuring membership profile for: ${user.email}');
+      try {
+        await MembershipService.ensureProfileAfterGoogleSignIn(user);
+      } catch (e) {
+        print('❌ Membership profile failed: $e');
+        await signOut();
+        rethrow;
       }
 
       return userCredential;
@@ -229,6 +174,9 @@ class FirebaseService {
 
   /// Sign out
   static Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     await _auth.signOut();
   }
 
@@ -277,10 +225,8 @@ class FirebaseService {
     String? phoneNumber,
     String? photoUrl,
   }) async {
-    // Check if email is the superadmin email
-    final role = email.toLowerCase() == 'nayeem.ahmad@gmail.com'
-        ? 'superadmin'
-        : 'member';
+    final superAdmin = MembershipAccess.isSuperAdminEmail(email);
+    final role = superAdmin ? 'superadmin' : 'member';
 
     await _firestore.collection('users').doc(uid).set({
       'email': email,
@@ -288,6 +234,10 @@ class FirebaseService {
       'phoneNumber': phoneNumber ?? '',
       'photoUrl': photoUrl ?? '',
       'role': role,
+      'approvalStatus': superAdmin
+          ? ApprovalStatus.approved.value
+          : ApprovalStatus.pending.value,
+      'profileSubmitted': superAdmin,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });

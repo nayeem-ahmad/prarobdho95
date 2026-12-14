@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/membership_access.dart';
 import 'firebase_service.dart';
 
 /// Phone authentication service for Firebase Phone Auth
@@ -192,12 +193,18 @@ class PhoneAuthService {
         await userDoc.update(data);
       } else {
         // Create new user profile
+        final superAdmin = MembershipAccess.isSuperAdminEmail(user.email);
         await userDoc.set({
           ...data,
           'email': user.email ?? '',
           'displayName': user.displayName ?? '',
           'photoUrl': user.photoURL ?? '',
           'hasPassword': false,
+          'role': superAdmin ? 'superadmin' : 'member',
+          'approvalStatus': superAdmin
+              ? ApprovalStatus.approved.value
+              : ApprovalStatus.pending.value,
+          'profileSubmitted': superAdmin,
           'createdAt': FieldValue.serverTimestamp(),
         });
       }

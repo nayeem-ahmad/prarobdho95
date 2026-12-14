@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
+import '../models/membership_access.dart';
 import '../models/user_role.dart';
 import '../utils/directory_columns.dart';
 import '../utils/responsive_utils.dart';
@@ -689,7 +690,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                   );
                 }
 
-                final docs = snapshot.data!.docs;
+                final docs = snapshot.data!.docs.where((doc) {
+                  return MembershipAccess.isVisibleInDirectory(
+                    doc.data() as Map<String, dynamic>,
+                  );
+                }).toList();
                 if (docs.isEmpty) {
                   return Center(
                     child: Text(
@@ -1312,10 +1317,15 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   List<QueryDocumentSnapshot<Object?>> _filterAndSortUsers(
     List<QueryDocumentSnapshot<Object?>> docs,
   ) {
-    // Extract filter options from all docs
-    _extractFilterOptions(docs);
+    final visible = docs.where((doc) {
+      final data = doc.data() as Map<String, dynamic>;
+      return MembershipAccess.isVisibleInDirectory(data);
+    }).toList();
+
+    // Extract filter options from approved members only
+    _extractFilterOptions(visible);
     
-    final filtered = docs.where((doc) {
+    final filtered = visible.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
 
       // Group filter - check both 'group' field and derive from studentId

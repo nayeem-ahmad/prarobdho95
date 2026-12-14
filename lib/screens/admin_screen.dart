@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/firebase_service.dart';
+import '../services/membership_service.dart';
 import '../services/role_service.dart';
 import '../models/user_role.dart';
 import 'manage_members_screen.dart';
@@ -8,6 +9,7 @@ import 'manage_galleries_screen.dart';
 import 'edit_home_screen.dart';
 import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
+import 'pending_approvals_screen.dart';
 import '../theme/app_theme.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -39,6 +41,30 @@ class _AdminScreenState extends State<AdminScreen> {
         _isLoadingRole = false;
       });
     }
+  }
+
+  Widget _buildApprovalsButton(double width) {
+    return StreamBuilder<int>(
+      stream: MembershipService.watchPendingCount(),
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        final label = count > 0 ? 'Approvals ($count)' : 'Approvals';
+        return _buildSquareButton(
+          icon: Icons.how_to_reg,
+          label: label,
+          color: Theme.of(context).colorScheme.primary,
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const PendingApprovalsScreen(),
+              ),
+            );
+          },
+          width: width,
+        );
+      },
+    );
   }
 
   Widget _buildSquareButton({
@@ -265,6 +291,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         
                         if (isAdmin || isSuperAdmin) {
                           buttons.addAll([
+                            _buildApprovalsButton(buttonWidth),
                             _buildSquareButton(
                               icon: Icons.home_work_outlined,
                               label: 'Home',
@@ -417,6 +444,48 @@ class _AdminScreenState extends State<AdminScreen> {
             const SizedBox(height: 16),
 
             if (isAdmin || isSuperAdmin) ...[
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.how_to_reg,
+                            color: Colors.brown.shade700,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pending approvals',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'New members submit their student ID, name, and department. Approve them here before they can use the portal.',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
               // Send Notifications Details
               Card(
                 elevation: 2,

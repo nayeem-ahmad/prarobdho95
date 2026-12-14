@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:math';
+import '../models/membership_access.dart';
 import 'firebase_service.dart';
 
 /// Authentication service for email verification and signup
@@ -132,7 +133,7 @@ class AuthService {
         await userCredential.user?.updateDisplayName(displayName);
       }
       
-      // Create user profile in Firestore
+      final superAdmin = MembershipAccess.isSuperAdminEmail(email);
       await _firestore.collection('users').doc(userCredential.user!.uid).set({
         'email': email.toLowerCase(),
         'displayName': displayName ?? '',
@@ -140,6 +141,11 @@ class AuthService {
         'authProvider': 'email',
         'photoUrl': '',
         'phoneNumber': '',
+        'role': superAdmin ? 'superadmin' : 'member',
+        'approvalStatus': superAdmin
+            ? ApprovalStatus.approved.value
+            : ApprovalStatus.pending.value,
+        'profileSubmitted': superAdmin,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
