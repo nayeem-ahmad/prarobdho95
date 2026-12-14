@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
+import '../services/role_service.dart';
 import '../models/post.dart';
 import '../widgets/member_tag_selector.dart';
+import '../widgets/post_date_time_field.dart';
 
 class EditPostScreen extends StatefulWidget {
   final Post post;
@@ -16,12 +18,23 @@ class _EditPostScreenState extends State<EditPostScreen> {
   late final TextEditingController _textController;
   List<TaggedMember> _taggedMembers = [];
   bool _isSubmitting = false;
+  bool _isAdmin = false;
+  late DateTime _postDateTime;
 
   @override
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.post.text);
     _taggedMembers = List.from(widget.post.taggedMembers);
+    _postDateTime = widget.post.createdAt;
+    _loadAdmin();
+  }
+
+  Future<void> _loadAdmin() async {
+    final isAdmin = await RoleService.isAdmin();
+    if (mounted) {
+      setState(() => _isAdmin = isAdmin);
+    }
   }
 
   @override
@@ -99,6 +112,14 @@ class _EditPostScreenState extends State<EditPostScreen> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
+
+            if (_isAdmin) ...[
+              PostDateTimeField(
+                value: _postDateTime,
+                onChanged: (value) => setState(() => _postDateTime = value),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Tag members button
             OutlinedButton.icon(
@@ -198,6 +219,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
         postId: widget.post.id,
         text: text,
         taggedMembers: _taggedMembers,
+        createdAt: _isAdmin ? _postDateTime : null,
       );
 
       if (mounted) {

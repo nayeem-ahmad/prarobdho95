@@ -3,6 +3,7 @@ import '../models/post.dart';
 import '../models/comment.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
+import '../services/role_service.dart';
 import 'edit_post_screen.dart';
 
 class CommentsScreen extends StatefulWidget {
@@ -18,6 +19,23 @@ class _CommentsScreenState extends State<CommentsScreen> {
   final _commentController = TextEditingController();
   final _currentUser = FirebaseService.currentUser;
   bool _isSubmitting = false;
+  bool _isAdmin = false;
+
+  bool get _isOwnPost => widget.post.authorUid == _currentUser?.uid;
+  bool get _showMenu => _isOwnPost || _isAdmin;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAdmin();
+  }
+
+  Future<void> _loadAdmin() async {
+    final isAdmin = await RoleService.isAdmin();
+    if (mounted) {
+      setState(() => _isAdmin = isAdmin);
+    }
+  }
 
   @override
   void dispose() {
@@ -31,7 +49,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
       appBar: AppBar(
         title: const Text('Comments'),
         actions: [
-          if (widget.post.authorUid == _currentUser?.uid)
+          if (_showMenu)
             PopupMenuButton<String>(
               tooltip: 'Post options',
               onSelected: (value) {
@@ -52,16 +70,17 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     ],
                   ),
                 ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                      SizedBox(width: 12),
-                      Text('Delete Post', style: TextStyle(color: Colors.red)),
-                    ],
+                if (_isOwnPost)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                        SizedBox(width: 12),
+                        Text('Delete Post', style: TextStyle(color: Colors.red)),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
         ],

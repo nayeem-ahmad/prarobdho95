@@ -96,6 +96,35 @@ class Post {
   /// Check if user liked this post
   bool isLikedBy(String uid) => likedBy.contains(uid);
 
+  /// True when [createdAt] is after [now] (defaults to the current time).
+  bool isScheduled([DateTime? now]) =>
+      createdAt.isAfter(now ?? DateTime.now());
+
+  static const _monthAbbreviations = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /// Feed subtitle for a scheduled post, e.g. `Goes live 20 Dec, 9:00 AM`.
+  String get scheduledSubtitle {
+    final hour24 = createdAt.hour;
+    final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    final minute = createdAt.minute.toString().padLeft(2, '0');
+    final period = hour24 >= 12 ? 'PM' : 'AM';
+    final month = _monthAbbreviations[createdAt.month - 1];
+    return 'Goes live ${createdAt.day} $month, $hour12:$minute $period';
+  }
+
   /// Copy with method for immutable updates
   Post copyWith({
     String? id,
