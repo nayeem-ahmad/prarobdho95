@@ -10,6 +10,8 @@ class AppTheme {
 
   // Earth accents for Insights sections
   static const Color insightGroups = Color(0xFF9A3412);
+  static const Color insightDepartments = Color(0xFF3F5D4A);
+  static const Color insightHalls = Color(0xFF6B4F3A);
   static const Color insightProfessions = Color(0xFF6B5B3E);
   static const Color insightDistricts = Color(0xFFC2410C);
   static const Color insightBlood = Color(0xFF8B2E2E);

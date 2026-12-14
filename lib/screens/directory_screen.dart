@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
+import '../constants/profile_constants.dart';
 import '../models/membership_access.dart';
 import '../models/user_role.dart';
 import '../utils/directory_columns.dart';
@@ -28,10 +29,14 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   String _searchQuery = '';
   Set<String> _visibleColumns = DirectoryColumns.defaultVisibleIds;
   String? _selectedGroup; // null means "All"
+  String? _selectedDepartment;
+  String? _selectedHall;
   String? _selectedProfession;
   String? _selectedDistrict;
   String? _selectedBloodGroup;
   bool _showFilters = false;
+  List<String> _departmentOptions = [];
+  List<String> _hallOptions = [];
   List<String> _professionOptions = [];
   List<String> _districtOptions = [];
   List<String> _bloodGroupOptions = [];
@@ -104,6 +109,24 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     });
   }
 
+  void applyDepartmentFilter(String? department) {
+    setState(() {
+      _selectedDepartment = department;
+      _showFilters = true;
+      _searchQuery = '';
+      _searchController.text = '';
+    });
+  }
+
+  void applyHallFilter(String? hall) {
+    setState(() {
+      _selectedHall = hall;
+      _showFilters = true;
+      _searchQuery = '';
+      _searchController.text = '';
+    });
+  }
+
   void applyProfessionFilter(String? profession) {
     setState(() {
       _selectedProfession = profession;
@@ -140,10 +163,21 @@ class DirectoryScreenState extends State<DirectoryScreen> {
 
   // Check if there are any active filters
   bool hasActiveFilters() {
-    return _selectedGroup != null || 
-           _selectedProfession != null || 
-           _selectedDistrict != null || 
+    return _selectedGroup != null ||
+           _selectedDepartment != null ||
+           _selectedHall != null ||
+           _selectedProfession != null ||
+           _selectedDistrict != null ||
            _selectedBloodGroup != null;
+  }
+
+  void _resetFilters() {
+    _selectedGroup = null;
+    _selectedDepartment = null;
+    _selectedHall = null;
+    _selectedProfession = null;
+    _selectedDistrict = null;
+    _selectedBloodGroup = null;
   }
 
   // Get current filtered contact count
@@ -152,16 +186,26 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   void _extractFilterOptions(List<QueryDocumentSnapshot> docs) {
+    final departments = <String>{};
+    final halls = <String>{};
     final professions = <String>{};
     final districts = <String>{};
     final bloodGroups = <String>{};
     
     for (final doc in docs) {
       final data = doc.data() as Map<String, dynamic>;
+      final department = ProfileConstants.departmentFrom(data);
+      final hall = ProfileConstants.hallFrom(data);
       final profession = data['profession']?.toString();
       final district = data['homeDistrict']?.toString();
       final bloodGroup = data['bloodGroup']?.toString();
-      
+
+      if (department != null && department.isNotEmpty) {
+        departments.add(department);
+      }
+      if (hall != null && hall.isNotEmpty) {
+        halls.add(hall);
+      }
       if (profession != null && profession.isNotEmpty) {
         professions.add(profession);
       }
@@ -172,7 +216,17 @@ class DirectoryScreenState extends State<DirectoryScreen> {
         bloodGroups.add(bloodGroup);
       }
     }
-    
+
+    _departmentOptions = departments.toList()..sort();
+    _hallOptions = halls.toList()
+      ..sort((a, b) {
+        final aIndex = ProfileConstants.halls.indexOf(a);
+        final bIndex = ProfileConstants.halls.indexOf(b);
+        if (aIndex >= 0 && bIndex >= 0) return aIndex.compareTo(bIndex);
+        if (aIndex >= 0) return -1;
+        if (bIndex >= 0) return 1;
+        return a.compareTo(b);
+      });
     _professionOptions = professions.toList()..sort();
     _districtOptions = districts.toList()..sort();
     _bloodGroupOptions = bloodGroups.toList()..sort();
@@ -314,12 +368,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               if (hasActiveFilters())
                 TextButton(
                   onPressed: () {
-                    setState(() {
-                      _selectedGroup = null;
-                      _selectedProfession = null;
-                      _selectedDistrict = null;
-                      _selectedBloodGroup = null;
-                    });
+                    setState(_resetFilters);
                   },
                   child: const Text('Clear all'),
                 ),
@@ -328,7 +377,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              // Group dropdown - flex 2 (shorter values)
               Expanded(
                 flex: 2,
                 child: DropdownButtonFormField<String>(
@@ -347,7 +395,49 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              // Profession dropdown - flex 4 (longer values)
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String>(
+                  value: _selectedDepartment,
+                  decoration: InputDecoration(
+                    labelText: 'Department',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('All')),
+                    ..._departmentOptions.map((d) => DropdownMenuItem(value: d, child: Text(d))),
+                  ],
+                  onChanged: (value) => setState(() => _selectedDepartment = value),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 4,
+                child: DropdownButtonFormField<String>(
+                  value: _selectedHall,
+                  decoration: InputDecoration(
+                    labelText: 'Hall',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('All')),
+                    ..._hallOptions.map((h) => DropdownMenuItem(
+                      value: h,
+                      child: Text(h, overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (value) => setState(() => _selectedHall = value),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
               Expanded(
                 flex: 4,
                 child: DropdownButtonFormField<String>(
@@ -369,7 +459,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              // District dropdown - flex 3 (medium values)
               Expanded(
                 flex: 3,
                 child: DropdownButtonFormField<String>(
@@ -391,7 +480,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              // Blood Group dropdown - flex 2 (shorter values)
               Expanded(
                 flex: 2,
                 child: DropdownButtonFormField<String>(
@@ -513,6 +601,24 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 deleteIconColor: Colors.grey,
               ),
             ),
+          if (_selectedDepartment != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                label: Text(_selectedDepartment!),
+                onDeleted: () => setState(() => _selectedDepartment = null),
+                deleteIconColor: Colors.grey,
+              ),
+            ),
+          if (_selectedHall != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                label: Text(_selectedHall!),
+                onDeleted: () => setState(() => _selectedHall = null),
+                deleteIconColor: Colors.grey,
+              ),
+            ),
           if (_selectedProfession != null)
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -543,12 +649,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           const Spacer(),
           TextButton(
             onPressed: () {
-              setState(() {
-                _selectedGroup = null;
-                _selectedProfession = null;
-                _selectedDistrict = null;
-                _selectedBloodGroup = null;
-              });
+              setState(_resetFilters);
             },
             child: const Text('Clear all'),
           ),
@@ -706,6 +807,14 @@ class DirectoryScreenState extends State<DirectoryScreen> {
 
                 // Build count maps
                 final groupCounts = _buildInsightsCountMap(docs, 'group');
+                final departmentCounts = _buildInsightsCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.departmentFrom(data),
+                );
+                final hallCounts = _buildInsightsCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.hallFrom(data),
+                );
                 final professionCounts = _buildInsightsCountMap(docs, 'profession');
                 final districtCounts = _buildInsightsCountMap(docs, 'homeDistrict');
                 final bloodGroupCounts = _buildInsightsCountMap(docs, 'bloodGroup');
@@ -727,6 +836,42 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                               _selectedGroup = null;
                             } else {
                               _selectedGroup = value;
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      _CollapsibleInsightsSection(
+                        title: 'Departments',
+                        icon: Icons.school_outlined,
+                        accentColor: AppTheme.insightDepartments,
+                        items: _formatInsightsItems(departmentCounts),
+                        activeValue: _selectedDepartment,
+                        initiallyExpanded: false,
+                        onItemTap: (value) {
+                          setState(() {
+                            if (_selectedDepartment == value) {
+                              _selectedDepartment = null;
+                            } else {
+                              _selectedDepartment = value;
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      _CollapsibleInsightsSection(
+                        title: 'Halls',
+                        icon: Icons.apartment_outlined,
+                        accentColor: AppTheme.insightHalls,
+                        items: _formatInsightsItems(hallCounts),
+                        activeValue: _selectedHall,
+                        initiallyExpanded: false,
+                        onItemTap: (value) {
+                          setState(() {
+                            if (_selectedHall == value) {
+                              _selectedHall = null;
+                            } else {
+                              _selectedHall = value;
                             }
                           });
                         },
@@ -797,16 +942,21 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   Map<String, int> _buildInsightsCountMap(List<QueryDocumentSnapshot> docs, String field) {
+    return _buildInsightsCountMapFrom(docs, (data) {
+      final raw = data[field];
+      if (raw is String) return raw;
+      return raw?.toString();
+    });
+  }
+
+  Map<String, int> _buildInsightsCountMapFrom(
+    List<QueryDocumentSnapshot> docs,
+    String? Function(Map<String, dynamic> data) valueOf,
+  ) {
     final map = <String, int>{};
     for (final doc in docs) {
       final data = doc.data() as Map<String, dynamic>;
-      final raw = data[field];
-      String value = '';
-      if (raw is String) {
-        value = raw.trim();
-      } else if (raw != null) {
-        value = raw.toString().trim();
-      }
+      var value = (valueOf(data) ?? '').trim();
       if (value.isEmpty) {
         value = 'Not set';
       }
@@ -1048,21 +1198,20 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       const SizedBox(height: 12),
                       _buildGroupDropdown(),
                       const SizedBox(height: 12),
+                      _buildDepartmentDropdown(),
+                      const SizedBox(height: 12),
+                      _buildHallDropdown(),
+                      const SizedBox(height: 12),
                       _buildProfessionDropdown(),
                       const SizedBox(height: 12),
                       _buildDistrictDropdown(),
                       const SizedBox(height: 12),
                       _buildBloodGroupDropdown(),
-                      if (_selectedGroup != null || _selectedProfession != null || _selectedDistrict != null || _selectedBloodGroup != null) ...[
+                      if (hasActiveFilters()) ...[
                         const SizedBox(height: 20),
                         ElevatedButton.icon(
                           onPressed: () {
-                            setState(() {
-                              _selectedGroup = null;
-                              _selectedProfession = null;
-                              _selectedDistrict = null;
-                              _selectedBloodGroup = null;
-                            });
+                            setState(_resetFilters);
                           },
                           icon: const Icon(Icons.clear_all),
                           label: const Text('Clear All Filters'),
@@ -1163,6 +1312,95 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       onChanged: (value) {
         setState(() {
           _selectedGroup = value;
+        });
+      },
+    );
+  }
+
+  Widget _buildDepartmentDropdown() {
+    return DropdownButtonFormField<String?>(
+      value: _selectedDepartment,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: 'Department',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.blue.shade400, width: 1.5),
+        ),
+        filled: true,
+        fillColor: Colors.grey.shade100,
+      ),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('All departments'),
+        ),
+        ..._departmentOptions.map(
+          (department) => DropdownMenuItem<String?>(
+            value: department,
+            child: Text(department),
+          ),
+        ),
+      ],
+      onChanged: (value) {
+        setState(() {
+          _selectedDepartment = value;
+        });
+      },
+    );
+  }
+
+  Widget _buildHallDropdown() {
+    return DropdownButtonFormField<String?>(
+      value: _selectedHall,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: 'Hall',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.blue.shade400, width: 1.5),
+        ),
+        filled: true,
+        fillColor: Colors.grey.shade100,
+      ),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('All halls'),
+        ),
+        ..._hallOptions.map(
+          (hall) => DropdownMenuItem<String?>(
+            value: hall,
+            child: Text(
+              hall,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ],
+      onChanged: (value) {
+        setState(() {
+          _selectedHall = value;
         });
       },
     );
@@ -1344,6 +1582,20 @@ class DirectoryScreenState extends State<DirectoryScreen> {
         }
       }
 
+      if (_selectedDepartment != null) {
+        final userDepartment = ProfileConstants.departmentFrom(data) ?? '';
+        if (userDepartment != _selectedDepartment) {
+          return false;
+        }
+      }
+
+      if (_selectedHall != null) {
+        final userHall = ProfileConstants.hallFrom(data) ?? '';
+        if (userHall != _selectedHall) {
+          return false;
+        }
+      }
+
       // Profession filter
       if (_selectedProfession != null) {
         final userProfession = data['profession']?.toString().trim() ?? '';
@@ -1419,7 +1671,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               color: Colors.blue.shade700,
             ),
           ),
-          if (_selectedGroup != null || _selectedProfession != null || _selectedDistrict != null || _selectedBloodGroup != null || _searchQuery.isNotEmpty) ...[
+          if (hasActiveFilters() || _searchQuery.isNotEmpty) ...[
             const SizedBox(width: 6),
             Text(
               'found',

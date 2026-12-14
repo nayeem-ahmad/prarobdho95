@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../services/firebase_service.dart';
@@ -23,6 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _selectedCurrentDistrict;
   String? _selectedCountry = ProfileConstants.defaultCountry;
   String? _selectedDepartment;
+  String? _selectedHall;
   
   // Contact Information
   final _phoneController = TextEditingController();
@@ -33,6 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   
   // Academic Information
   final _studentIdController = TextEditingController();
+  final _hallRoomController = TextEditingController();
   
   // Professional Information
   final _professionController = TextEditingController();
@@ -71,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     
     // Academic Information
     _studentIdController.dispose();
+    _hallRoomController.dispose();
     
     // Professional Information
     _professionController.dispose();
@@ -102,6 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _selectedBloodGroup = _normalizeBloodGroup(data['bloodGroup']);
             _selectedHomeDistrict = data['homeDistrict'];
             _selectedDepartment = ProfileConstants.departmentFrom(data);
+            _selectedHall = ProfileConstants.hallFrom(data);
             _selectedCountry = ProfileConstants.countryOrDefault(data['country']?.toString());
             final currentDistrict = (data['currentDistrict'] ?? '').toString();
             if (ProfileConstants.isBangladesh(_selectedCountry)) {
@@ -120,6 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             
             // Academic Information
             _studentIdController.text = data['studentId'] ?? '';
+            _hallRoomController.text = data['hallRoom'] ?? '';
             
             // Professional Information
             _professionController.text = data['profession'] ?? '';
@@ -370,6 +376,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // Academic Information
             'studentId': _studentIdController.text.trim(),
             'department': _selectedDepartment ?? '',
+            'hallName': _selectedHall ?? '',
+            'hallRoom': _hallRoomController.text.trim(),
             
             // Professional Information
             'profession': _professionController.text.trim(),
@@ -658,6 +666,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 16),
 
+              _buildSectionCard(
+                title: 'Hall Information',
+                children: [
+                  _buildDropdownField(
+                    label: 'Hall Name',
+                    icon: Icons.apartment_outlined,
+                    value: _selectedHall,
+                    items: ProfileConstants.halls,
+                    hint: 'Select hall',
+                    onChanged: (value) => setState(() => _selectedHall = value),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _hallRoomController,
+                    label: 'Room',
+                    icon: Icons.meeting_room_outlined,
+                    hint: '3 or 4 digits',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(4),
+                    ],
+                    validator: ProfileConstants.hallRoomError,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
               // Professional Information Section
               _buildSectionCard(
                 title: 'Professional Information',
@@ -884,6 +920,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? hint,
     TextInputType? keyboardType,
     int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
@@ -894,6 +932,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       keyboardType: keyboardType,
       maxLines: maxLines,
+      inputFormatters: inputFormatters,
+      validator: validator,
     );
   }
 }

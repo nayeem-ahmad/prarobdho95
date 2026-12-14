@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../constants/profile_constants.dart';
 import '../models/membership_access.dart';
 import '../models/notice.dart';
 import '../services/firebase_service.dart';
@@ -8,6 +9,8 @@ import '../theme/app_theme.dart';
 
 class InsightsScreen extends StatelessWidget {
   final void Function(String group)? onGroupSelected;
+  final void Function(String department)? onDepartmentSelected;
+  final void Function(String hall)? onHallSelected;
   final void Function(String profession)? onProfessionSelected;
   final void Function(String district)? onDistrictSelected;
   final void Function(String bloodGroup)? onBloodGroupSelected;
@@ -16,6 +19,8 @@ class InsightsScreen extends StatelessWidget {
   const InsightsScreen({
     super.key,
     this.onGroupSelected,
+    this.onDepartmentSelected,
+    this.onHallSelected,
     this.onProfessionSelected,
     this.onDistrictSelected,
     this.onBloodGroupSelected,
@@ -58,6 +63,14 @@ class InsightsScreen extends StatelessWidget {
                 }
 
                 final groupCounts = _buildCountMap(docs, 'group');
+                final departmentCounts = _buildCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.departmentFrom(data),
+                );
+                final hallCounts = _buildCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.hallFrom(data),
+                );
                 final professionCounts = _buildCountMap(docs, 'profession');
                 final districtCounts = _buildCountMap(docs, 'homeDistrict');
                 final bloodGroupCounts = _buildCountMap(docs, 'bloodGroup');
@@ -75,6 +88,32 @@ class InsightsScreen extends StatelessWidget {
                         final value = item.value;
                         if (value != null && value.isNotEmpty) {
                           onGroupSelected?.call(value);
+                        }
+                      },
+                    ),
+                    const Divider(height: 40, thickness: 1),
+                    _CollapsibleStatsSection(
+                      title: 'Departments',
+                      subtitle: 'See how alumni are spread across departments',
+                      icon: Icons.school_outlined,
+                      accentColor: AppTheme.insightDepartments,
+                      items: _formatEntries(departmentCounts),
+                      onItemTap: (item) {
+                        if (item.value != null) {
+                          onDepartmentSelected?.call(item.value!);
+                        }
+                      },
+                    ),
+                    const Divider(height: 40, thickness: 1),
+                    _CollapsibleStatsSection(
+                      title: 'Halls',
+                      subtitle: 'Where members lived on campus',
+                      icon: Icons.apartment_outlined,
+                      accentColor: AppTheme.insightHalls,
+                      items: _formatEntries(hallCounts),
+                      onItemTap: (item) {
+                        if (item.value != null) {
+                          onHallSelected?.call(item.value!);
                         }
                       },
                     ),
@@ -142,16 +181,21 @@ class InsightsScreen extends StatelessWidget {
     List<QueryDocumentSnapshot<Object?>> docs,
     String field,
   ) {
+    return _buildCountMapFrom(docs, (data) {
+      final raw = data[field];
+      if (raw is String) return raw;
+      return raw?.toString();
+    });
+  }
+
+  static Map<String, int> _buildCountMapFrom(
+    List<QueryDocumentSnapshot<Object?>> docs,
+    String? Function(Map<String, dynamic> data) valueOf,
+  ) {
     final map = <String, int>{};
     for (final doc in docs) {
       final data = doc.data() as Map<String, dynamic>;
-      final raw = data[field];
-      String value = '';
-      if (raw is String) {
-        value = raw.trim();
-      } else if (raw != null) {
-        value = raw.toString().trim();
-      }
+      var value = (valueOf(data) ?? '').trim();
       if (value.isEmpty) {
         value = 'Not set';
       }

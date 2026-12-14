@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -41,6 +42,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   late TextEditingController _currentDistrictController;
   late TextEditingController _residentialAreaController;
   late TextEditingController _studentIdController;
+  late TextEditingController _hallRoomController;
   late TextEditingController _professionController;
   late TextEditingController _professionalDetailsController;
   late TextEditingController _companyController;
@@ -52,6 +54,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   String? _selectedCurrentDistrict;
   String? _selectedCountry;
   String? _selectedDepartment;
+  String? _selectedHall;
   String? _selectedPoloSize;
   String? _currentPhotoUrl;
 
@@ -71,6 +74,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _currentDistrictController = TextEditingController();
     _residentialAreaController = TextEditingController(text: widget.userData['residentialArea'] ?? '');
     _studentIdController = TextEditingController(text: widget.userData['studentId'] ?? '');
+    _hallRoomController = TextEditingController(text: widget.userData['hallRoom'] ?? '');
     _professionController = TextEditingController(text: widget.userData['profession'] ?? '');
     _professionalDetailsController = TextEditingController(text: widget.userData['professionalDetails'] ?? '');
     _companyController = TextEditingController(text: widget.userData['company'] ?? '');
@@ -81,6 +85,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _selectedBloodGroup = _normalizeBloodGroup(widget.userData['bloodGroup']);
     _selectedHomeDistrict = widget.userData['homeDistrict'];
     _selectedDepartment = ProfileConstants.departmentFrom(widget.userData);
+    _selectedHall = ProfileConstants.hallFrom(widget.userData);
     _selectedCountry = ProfileConstants.countryOrDefault(widget.userData['country']?.toString());
     final currentDistrict = (widget.userData['currentDistrict'] ?? '').toString();
     if (ProfileConstants.isBangladesh(_selectedCountry)) {
@@ -148,6 +153,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _currentDistrictController.dispose();
     _residentialAreaController.dispose();
     _studentIdController.dispose();
+    _hallRoomController.dispose();
     _professionController.dispose();
     _professionalDetailsController.dispose();
     _companyController.dispose();
@@ -296,6 +302,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         'studentId': studentId,
         'group': _getGroupFromStudentId(studentId),
         'department': _selectedDepartment ?? '',
+        'hallName': _selectedHall ?? '',
+        'hallRoom': _hallRoomController.text.trim(),
         'profession': _professionController.text.trim(),
         'professionalDetails': _professionalDetailsController.text.trim(),
         'company': _companyController.text.trim(),
@@ -659,6 +667,27 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   ],
                 ),
 
+                _buildSectionCard(
+                  'Hall Information',
+                  Icons.apartment_outlined,
+                  [
+                    _buildDropdownField('Hall Name', _selectedHall, ProfileConstants.halls, (value) {
+                      setState(() => _selectedHall = value);
+                    }, Icons.apartment_outlined),
+                    _buildTextField(
+                      'Room',
+                      _hallRoomController,
+                      Icons.meeting_room_outlined,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      validator: ProfileConstants.hallRoomError,
+                    ),
+                  ],
+                ),
+
                 // Professional Information Section
                 _buildSectionCard(
                   'Professional Information',
@@ -782,13 +811,24 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, IconData icon, {int maxLines = 1}) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController controller,
+    IconData icon, {
+    int maxLines = 1,
+    TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
         enabled: _isEditing,
         maxLines: maxLines,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        validator: validator,
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon),

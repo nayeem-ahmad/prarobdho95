@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/post_service.dart';
@@ -34,6 +35,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   late TextEditingController _currentDistrictController;
   late TextEditingController _residentialAreaController;
   late TextEditingController _studentIdController;
+  late TextEditingController _hallRoomController;
   late TextEditingController _professionController;
   late TextEditingController _professionalDetailsController;
   late TextEditingController _companyController;
@@ -45,6 +47,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   String? _selectedCurrentDistrict;
   String? _selectedCountry;
   String? _selectedDepartment;
+  String? _selectedHall;
   String? _selectedPoloSize;
   
   bool get _isEditMode => widget.userId != null;
@@ -87,6 +90,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     _currentDistrictController = TextEditingController();
     _residentialAreaController = TextEditingController(text: widget.userData?['residentialArea'] ?? '');
     _studentIdController = TextEditingController(text: widget.userData?['studentId'] ?? '');
+    _hallRoomController = TextEditingController(text: widget.userData?['hallRoom'] ?? '');
     _professionController = TextEditingController(text: widget.userData?['profession'] ?? '');
     _professionalDetailsController = TextEditingController(text: widget.userData?['professionalDetails'] ?? '');
     _companyController = TextEditingController(text: widget.userData?['company'] ?? '');
@@ -97,6 +101,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     _selectedBloodGroup = _normalizeBloodGroup(widget.userData?['bloodGroup']);
     _selectedHomeDistrict = widget.userData?['homeDistrict'];
     _selectedDepartment = ProfileConstants.departmentFrom(widget.userData);
+    _selectedHall = ProfileConstants.hallFrom(widget.userData);
     _selectedCountry = ProfileConstants.countryOrDefault(widget.userData?['country']?.toString());
     final currentDistrict = (widget.userData?['currentDistrict'] ?? '').toString();
     if (ProfileConstants.isBangladesh(_selectedCountry)) {
@@ -122,6 +127,7 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     _currentDistrictController.dispose();
     _residentialAreaController.dispose();
     _studentIdController.dispose();
+    _hallRoomController.dispose();
     _professionController.dispose();
     _professionalDetailsController.dispose();
     _companyController.dispose();
@@ -267,6 +273,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
         'residentialArea': _residentialAreaController.text.trim(),
         'studentId': studentId,
         'department': _selectedDepartment ?? '',
+        'hallName': _selectedHall ?? '',
+        'hallRoom': _hallRoomController.text.trim(),
         'profession': _professionController.text.trim(),
         'professionalDetails': _professionalDetailsController.text.trim(),
         'company': _companyController.text.trim(),
@@ -559,6 +567,36 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
                   });
                 },
               ),
+
+              const SizedBox(height: 24),
+
+              _buildSectionHeader('Hall Information', Icons.apartment_outlined),
+              const SizedBox(height: 12),
+
+              _buildDropdownField(
+                value: _selectedHall,
+                items: ProfileConstants.halls,
+                label: 'Hall Name',
+                icon: Icons.apartment_outlined,
+                onChanged: (value) {
+                  setState(() {
+                    _selectedHall = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+
+              _buildTextField(
+                controller: _hallRoomController,
+                label: 'Room',
+                icon: Icons.meeting_room_outlined,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                validator: ProfileConstants.hallRoomError,
+              ),
               
               const SizedBox(height: 24),
               
@@ -686,12 +724,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     required IconData icon,
     TextInputType? keyboardType,
     int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      inputFormatters: inputFormatters,
       validator: validator,
       decoration: InputDecoration(
         labelText: label,

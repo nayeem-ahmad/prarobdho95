@@ -54,6 +54,52 @@ void main() {
     );
   });
 
+  test('halls are the BUET halls in the requested order', () {
+    expect(ProfileConstants.halls, [
+      'Nazrul Islam Hall',
+      'Shahid Smrity Hall',
+      'Ahsanullah Hall',
+      'Chhatri Hall',
+      'Titumir Hall',
+      'Sher-e-Bangla Hall',
+      'Abdur Rashid Hall',
+      'Suhrawardy Hall',
+    ]);
+  });
+
+  test('hallFrom maps a matching hall name', () {
+    expect(
+      ProfileConstants.hallFrom({'hallName': 'titumir hall'}),
+      'Titumir Hall',
+    );
+    expect(
+      ProfileConstants.hallFrom({'hallName': 'Chhatri Hall'}),
+      'Chhatri Hall',
+    );
+  });
+
+  test('hallFrom ignores unknown halls', () {
+    expect(ProfileConstants.hallFrom({'hallName': 'Unknown Hall'}), isNull);
+    expect(ProfileConstants.hallFrom({'hallName': ''}), isNull);
+    expect(ProfileConstants.hallFrom({}), isNull);
+  });
+
+  test('hallRoomError allows empty or 3-4 digits', () {
+    expect(ProfileConstants.hallRoomError(null), isNull);
+    expect(ProfileConstants.hallRoomError(''), isNull);
+    expect(ProfileConstants.hallRoomError('  '), isNull);
+    expect(ProfileConstants.hallRoomError('201'), isNull);
+    expect(ProfileConstants.hallRoomError('1012'), isNull);
+    expect(ProfileConstants.hallRoomError('012'), isNull);
+  });
+
+  test('hallRoomError rejects rooms that are not 3 or 4 digits', () {
+    expect(ProfileConstants.hallRoomError('12'), isNotNull);
+    expect(ProfileConstants.hallRoomError('12345'), isNotNull);
+    expect(ProfileConstants.hallRoomError('12a'), isNotNull);
+    expect(ProfileConstants.hallRoomError('20 1'), isNotNull);
+  });
+
   test('currentDistrictForSave uses BD districts or free text', () {
     expect(
       ProfileConstants.currentDistrictForSave(

@@ -793,6 +793,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         _go(AppPaths.directory);
                         _directoryKey.currentState?.applyGroupFilter(group);
                       },
+                      onDepartmentSelected: (department) {
+                        Navigator.pop(context);
+                        _go(AppPaths.directory);
+                        _directoryKey.currentState?.applyDepartmentFilter(department);
+                      },
+                      onHallSelected: (hall) {
+                        Navigator.pop(context);
+                        _go(AppPaths.directory);
+                        _directoryKey.currentState?.applyHallFilter(hall);
+                      },
                       onProfessionSelected: (profession) {
                         Navigator.pop(context);
                         _go(AppPaths.directory);

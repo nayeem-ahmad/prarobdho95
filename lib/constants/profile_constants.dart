@@ -103,6 +103,18 @@ class ProfileConstants {
     'MME',
   ];
 
+  // BUET halls (stored as the full hall name)
+  static const List<String> halls = [
+    'Nazrul Islam Hall',
+    'Shahid Smrity Hall',
+    'Ahsanullah Hall',
+    'Chhatri Hall',
+    'Titumir Hall',
+    'Sher-e-Bangla Hall',
+    'Abdur Rashid Hall',
+    'Suhrawardy Hall',
+  ];
+
   static const String defaultCountry = 'Bangladesh';
 
   // Countries: Bangladesh first, then remaining UN members alphabetically.
@@ -332,6 +344,29 @@ class ProfileConstants {
     if (data == null) return null;
     return matchDepartment(data['department']) ??
         matchDepartment(data['graduationSubject']);
+  }
+
+  static String? matchHall(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty) return null;
+    for (final hall in halls) {
+      if (hall.toLowerCase() == text.toLowerCase()) return hall;
+    }
+    return null;
+  }
+
+  static String? hallFrom(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    return matchHall(data['hallName']);
+  }
+
+  /// Empty is allowed. A filled room must be 3 or 4 digits.
+  static String? hallRoomError(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    if (RegExp(r'^\d{3,4}$').hasMatch(text)) return null;
+    return 'Enter 3 or 4 digits';
   }
 
   static String? currentDistrictForSave({
