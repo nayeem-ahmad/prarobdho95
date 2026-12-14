@@ -15,6 +15,10 @@ class PostService {
   static CollectionReference _commentsCollection(String postId) =>
       _postsCollection.doc(postId).collection('comments');
 
+  /// Tag notifications fire only when the post is already live.
+  static bool shouldSendTagNotifications(DateTime createdAt, {DateTime? now}) =>
+      !createdAt.isAfter(now ?? DateTime.now());
+
   /// Create a new post
   static Future<String> createPost({
     required String text,
@@ -23,8 +27,10 @@ class PostService {
     required String authorName,
     String? authorPhotoUrl,
     List<TaggedMember>? taggedMembers,
+    DateTime? createdAt,
   }) async {
     try {
+      final postTime = createdAt ?? DateTime.now();
       final post = Post(
         id: '',
         authorUid: authorUid,
@@ -32,7 +38,7 @@ class PostService {
         authorPhotoUrl: authorPhotoUrl,
         text: text,
         imageUrl: imageUrl,
-        createdAt: DateTime.now(),
+        createdAt: postTime,
         likedBy: [],
         commentsCount: 0,
         taggedMembers: taggedMembers ?? [],
@@ -42,7 +48,9 @@ class PostService {
       print('✅ Post created: ${docRef.id}');
       
       // Send notifications to tagged members
-      if (taggedMembers != null && taggedMembers.isNotEmpty) {
+      if (taggedMembers != null &&
+          taggedMembers.isNotEmpty &&
+          shouldSendTagNotifications(postTime)) {
         try {
           final taggedUids = taggedMembers.map((m) => m.uid).toList();
           await NotificationService.sendNotification(
@@ -73,6 +81,7 @@ class PostService {
   /// Get all posts stream (ordered by newest first)
   static Stream<List<Post>> getPostsStream() {
     return _postsCollection
+        .where('createdAt', isLessThanOrEqualTo: Timestamp.fromDate(DateTime.now()))
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) => snapshot.docs
@@ -87,6 +96,7 @@ class PostService {
   }) async {
     try {
       Query query = _postsCollection
+          .where('createdAt', isLessThanOrEqualTo: Timestamp.fromDate(DateTime.now()))
           .orderBy('createdAt', descending: true)
           .limit(limit);
 
@@ -131,11 +141,27 @@ class PostService {
   static Stream<List<Post>> getUserPostsStream(String uid) {
     return _postsCollection
         .where('authorUid', isEqualTo: uid)
+        .where('createdAt', isLessThanOrEqualTo: Timestamp.fromDate(DateTime.now()))
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => Post.fromFirestore(doc))
             .toList());
+  }
+
+  /// Future-dated posts for admins, soonest first.
+  static Future<List<Post>> getScheduledPosts({int limit = 50}) async {
+    try {
+      final snapshot = await _postsCollection
+          .where('createdAt', isGreaterThan: Timestamp.fromDate(DateTime.now()))
+          .orderBy('createdAt')
+          .limit(limit)
+          .get();
+      return snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
+    } catch (e) {
+      print('❌ Error fetching scheduled posts: $e');
+      return [];
+    }
   }
 
   /// Toggle like on a post
@@ -288,12 +314,16 @@ class PostService {
     required String postId,
     required String text,
     List<TaggedMember>? taggedMembers,
+    DateTime? createdAt,
   }) async {
     try {
-      final updateData = {
+      final updateData = <String, dynamic>{
         'text': text,
         'taggedMembers': taggedMembers?.map((m) => m.toMap()).toList() ?? [],
       };
+      if (createdAt != null) {
+        updateData['createdAt'] = Timestamp.fromDate(createdAt);
+      }
 
       await _postsCollection.doc(postId).update(updateData);
       print('✏️ Post updated: $postId');

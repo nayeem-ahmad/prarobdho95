@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/post.dart';
+import 'package:prarobdho95/services/post_service.dart';
 
 Post postAt(DateTime createdAt) => Post(
       id: 'p1',
@@ -33,6 +34,25 @@ void main() {
     expect(
       postAt(DateTime(2026, 12, 20, 12, 0)).scheduledSubtitle,
       'Goes live 20 Dec, 12:00 PM',
+    );
+  });
+
+  test('shouldSendTagNotifications is false for future createdAt', () {
+    final now = DateTime(2026, 12, 14, 12, 0);
+    expect(PostService.shouldSendTagNotifications(now, now: now), isTrue);
+    expect(
+      PostService.shouldSendTagNotifications(
+        now.subtract(const Duration(minutes: 1)),
+        now: now,
+      ),
+      isTrue,
+    );
+    expect(
+      PostService.shouldSendTagNotifications(
+        now.add(const Duration(minutes: 1)),
+        now: now,
+      ),
+      isFalse,
     );
   });
 }
