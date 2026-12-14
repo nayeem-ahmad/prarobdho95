@@ -5,6 +5,7 @@ import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
 import 'user_detail_screen.dart';
@@ -234,6 +235,9 @@ class UpdatesScreenState extends State<UpdatesScreen> {
                     onComment: () => _handleComment(post),
                     onEdit: () => _handleEdit(post),
                     onDelete: () => _handleDelete(post),
+                    onVotePoll: (optionId) => _handleVotePoll(post, optionId),
+                    onAddPollOption: (text) => _handleAddPollOption(post, text),
+                    onClosePoll: () => _handleClosePoll(post),
                   );
                 },
                 childCount: _posts.length,
@@ -253,6 +257,9 @@ class UpdatesScreenState extends State<UpdatesScreen> {
                   onComment: () => _handleComment(post),
                   onEdit: () => _handleEdit(post),
                   onDelete: () => _handleDelete(post),
+                  onVotePoll: (optionId) => _handleVotePoll(post, optionId),
+                  onAddPollOption: (text) => _handleAddPollOption(post, text),
+                  onClosePoll: () => _handleClosePoll(post),
                 );
               },
               childCount: _posts.length,
@@ -312,6 +319,72 @@ class UpdatesScreenState extends State<UpdatesScreen> {
         ],
       ),
     );
+  }
+
+  void _replacePost(Post post) {
+    setState(() {
+      final liveIndex = _posts.indexWhere((item) => item.id == post.id);
+      if (liveIndex >= 0) {
+        _posts[liveIndex] = post;
+      }
+      final scheduledIndex =
+          _scheduledPosts.indexWhere((item) => item.id == post.id);
+      if (scheduledIndex >= 0) {
+        _scheduledPosts[scheduledIndex] = post;
+      }
+    });
+  }
+
+  Future<void> _handleVotePoll(Post post, String optionId) async {
+    if (_currentUser == null) return;
+    try {
+      final next = await PostService.voteOnPoll(
+        postId: post.id,
+        uid: _currentUser.uid,
+        optionId: optionId,
+      );
+      _replacePost(post.copyWith(poll: next));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save vote: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleAddPollOption(Post post, String text) async {
+    if (_currentUser == null) return;
+    final canManage =
+        post.authorUid == _currentUser.uid || _isAdmin;
+    try {
+      final next = await PostService.addPollOption(
+        postId: post.id,
+        uid: _currentUser.uid,
+        text: text,
+        authorOverride: canManage,
+      );
+      _replacePost(post.copyWith(poll: next));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add option: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleClosePoll(Post post) async {
+    try {
+      final next = await PostService.closePoll(post.id);
+      _replacePost(post.copyWith(poll: next));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not close poll: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _handleLike(Post post) async {
@@ -412,6 +485,9 @@ class _PostCard extends StatefulWidget {
   final VoidCallback onComment;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final ValueChanged<String> onVotePoll;
+  final ValueChanged<String> onAddPollOption;
+  final VoidCallback onClosePoll;
 
   const _PostCard({
     required this.post,
@@ -421,6 +497,9 @@ class _PostCard extends StatefulWidget {
     required this.onComment,
     required this.onEdit,
     required this.onDelete,
+    required this.onVotePoll,
+    required this.onAddPollOption,
+    required this.onClosePoll,
   });
 
   @override
@@ -647,6 +726,22 @@ class _PostCardState extends State<_PostCard> {
             ),
           ],
 
+          if (widget.post.poll != null) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: PostPollCard(
+                poll: widget.post.poll!,
+                currentUserUid: widget.currentUserUid,
+                canManage: isOwnPost || widget.isAdmin,
+                onVote: widget.onVotePoll,
+                onAddOption: widget.onAddPollOption,
+                onClose: (isOwnPost || widget.isAdmin) ? widget.onClosePoll : null,
+                resolveNames: PostService.displayNamesFor,
+              ),
+            ),
+          ],
+
           // Actions: Like and Comment
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -776,6 +871,9 @@ class _DesktopPostCard extends StatefulWidget {
   final VoidCallback onComment;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final ValueChanged<String> onVotePoll;
+  final ValueChanged<String> onAddPollOption;
+  final VoidCallback onClosePoll;
 
   const _DesktopPostCard({
     required this.post,
@@ -785,6 +883,9 @@ class _DesktopPostCard extends StatefulWidget {
     required this.onComment,
     required this.onEdit,
     required this.onDelete,
+    required this.onVotePoll,
+    required this.onAddPollOption,
+    required this.onClosePoll,
   });
 
   @override
@@ -901,6 +1002,18 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (widget.post.poll != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'Poll · ${widget.post.poll!.voterCount} ${widget.post.poll!.voterCount == 1 ? 'vote' : 'votes'}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primaryColor,
+                          ),
+                        ),
+                      ),
 
                     // Actions: Like and Comment
                     Row(
@@ -984,8 +1097,12 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
           child: _PostDetailDialog(
             post: widget.post,
             currentUserUid: widget.currentUserUid,
+            isAdmin: widget.isAdmin,
             onLike: widget.onLike,
             onComment: widget.onComment,
+            onVotePoll: widget.onVotePoll,
+            onAddPollOption: widget.onAddPollOption,
+            onClosePoll: widget.onClosePoll,
           ),
         ),
       ),
@@ -997,14 +1114,22 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
 class _PostDetailDialog extends StatelessWidget {
   final Post post;
   final String currentUserUid;
+  final bool isAdmin;
   final VoidCallback onLike;
   final VoidCallback onComment;
+  final ValueChanged<String> onVotePoll;
+  final ValueChanged<String> onAddPollOption;
+  final VoidCallback onClosePoll;
 
   const _PostDetailDialog({
     required this.post,
     required this.currentUserUid,
+    required this.isAdmin,
     required this.onLike,
     required this.onComment,
+    required this.onVotePoll,
+    required this.onAddPollOption,
+    required this.onClosePoll,
   });
 
   @override
@@ -1084,6 +1209,20 @@ class _PostDetailDialog extends StatelessWidget {
                       width: double.infinity,
                       fit: BoxFit.contain,
                     ),
+                  ),
+                ],
+                if (post.poll != null) ...[
+                  const SizedBox(height: 16),
+                  PostPollCard(
+                    poll: post.poll!,
+                    currentUserUid: currentUserUid,
+                    canManage: post.authorUid == currentUserUid || isAdmin,
+                    onVote: onVotePoll,
+                    onAddOption: onAddPollOption,
+                    onClose: (post.authorUid == currentUserUid || isAdmin)
+                        ? onClosePoll
+                        : null,
+                    resolveNames: PostService.displayNamesFor,
                   ),
                 ],
                 if (post.taggedMembers.isNotEmpty) ...[

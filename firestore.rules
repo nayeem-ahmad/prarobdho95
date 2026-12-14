@@ -127,6 +127,34 @@ service cloud.firestore {
                <= request.time + duration.value(2, 'm');
       }
 
+      function pollNotClosed() {
+        return resource.data.poll.closed != true
+               && (!('closesAt' in resource.data.poll)
+                   || resource.data.poll.closesAt == null
+                   || resource.data.poll.closesAt > request.time);
+      }
+
+      function pollSettingsUnchanged() {
+        return resource.data.poll.allowMultiple == request.resource.data.poll.allowMultiple
+               && resource.data.poll.allowAddOptions == request.resource.data.poll.allowAddOptions
+               && resource.data.poll.closed == request.resource.data.poll.closed
+               && (
+                 (!('closesAt' in resource.data.poll) && !('closesAt' in request.resource.data.poll))
+                 || resource.data.poll.closesAt == request.resource.data.poll.closesAt
+               );
+      }
+
+      function isPollMemberUpdate() {
+        return 'poll' in resource.data
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['poll'])
+               && pollSettingsUnchanged()
+               && pollNotClosed()
+               && request.resource.data.poll.options.size() <= 10
+               && request.resource.data.poll.options.size() >= resource.data.poll.options.size()
+               && (request.resource.data.poll.options.size() == resource.data.poll.options.size()
+                   || resource.data.poll.allowAddOptions == true);
+      }
+
       // Members read live posts; admins can also read scheduled (future) posts
       allow read: if isApproved() && (isLivePost() || isAdmin());
       
@@ -138,11 +166,12 @@ service cloud.firestore {
       
       // Admins can update any post (including createdAt).
       // Authors can update their own posts but cannot change createdAt.
-      // Anyone authenticated can update likedBy only.
+      // Members can update likedBy only, or vote/add-option on a live open poll.
       allow update: if isApproved() &&
                      (isAdmin() ||
                       (isLivePost() &&
                        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']) ||
+                        isPollMemberUpdate() ||
                         (request.auth.uid == resource.data.authorUid &&
                          request.resource.data.createdAt == resource.data.createdAt))));
       
@@ -296,6 +325,42 @@ service cloud.firestore {
       allow update: if isApproved()
                     && (request.auth.uid == resource.data.callerId
                         || request.auth.uid == resource.data.calleeId);
+    }
+
+    match /suggestions/{suggestionId} {
+      allow read: if isApproved();
+
+      allow create: if isApproved()
+                    && request.auth.uid == request.resource.data.authorUid
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 1000
+                    && request.resource.data.upvotedBy == [];
+
+      allow update: if isApproved() && (
+                      isAdmin()
+                      || request.resource.data.diff(resource.data)
+                           .affectedKeys()
+                           .hasOnly(['upvotedBy'])
+                    );
+
+      allow delete: if isApproved() && (
+                      isAdmin()
+                      || (request.auth.uid == resource.data.authorUid
+                          && resource.data.status == 'open')
+                    );
+
+      match /comments/{commentId} {
+        allow read: if isApproved();
+        allow create: if isAdmin()
+                      && request.auth.uid == request.resource.data.authorUid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 1000;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
     }
 
     // Default rule: deny all access not explicitly allowed

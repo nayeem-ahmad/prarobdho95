@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/post.dart';
+import '../models/poll.dart';
 import '../models/comment.dart';
 import '../services/firebase_service.dart';
 import '../services/notification_service.dart';
@@ -28,6 +29,7 @@ class PostService {
     String? authorPhotoUrl,
     List<TaggedMember>? taggedMembers,
     DateTime? createdAt,
+    Poll? poll,
   }) async {
     try {
       final postTime = createdAt ?? DateTime.now();
@@ -42,6 +44,7 @@ class PostService {
         likedBy: [],
         commentsCount: 0,
         taggedMembers: taggedMembers ?? [],
+        poll: poll,
       );
 
       final docRef = await _postsCollection.add(post.toFirestore());
@@ -315,6 +318,7 @@ class PostService {
     required String text,
     List<TaggedMember>? taggedMembers,
     DateTime? createdAt,
+    Poll? poll,
   }) async {
     try {
       final updateData = <String, dynamic>{
@@ -323,6 +327,9 @@ class PostService {
       };
       if (createdAt != null) {
         updateData['createdAt'] = Timestamp.fromDate(createdAt);
+      }
+      if (poll != null) {
+        updateData['poll'] = poll.toMap();
       }
 
       await _postsCollection.doc(postId).update(updateData);
@@ -353,6 +360,76 @@ class PostService {
       print('Stack trace: $stackTrace');
       rethrow;
     }
+  }
+
+  /// Apply a vote (or toggle) on a poll post. Returns the updated poll.
+  static Future<Poll> voteOnPoll({
+    required String postId,
+    required String uid,
+    required String optionId,
+  }) async {
+    return _updatePoll(postId, (poll) => poll.vote(uid: uid, optionId: optionId));
+  }
+
+  static Future<Poll> addPollOption({
+    required String postId,
+    required String uid,
+    required String text,
+    bool authorOverride = false,
+  }) async {
+    return _updatePoll(
+      postId,
+      (poll) => poll.addOption(
+        uid: uid,
+        text: text,
+        id: Poll.newOptionId(),
+        authorOverride: authorOverride,
+      ),
+    );
+  }
+
+  static Future<Poll> closePoll(String postId) async {
+    return _updatePoll(postId, (poll) => poll.close());
+  }
+
+  static Future<Poll> _updatePoll(
+    String postId,
+    Poll Function(Poll poll) transform,
+  ) async {
+    final ref = _postsCollection.doc(postId);
+    return _firestore.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) {
+        throw Exception('Post not found');
+      }
+      final post = Post.fromFirestore(snap);
+      final poll = post.poll;
+      if (poll == null) {
+        throw Exception('Post has no poll');
+      }
+      final next = transform(poll);
+      tx.update(ref, {'poll': next.toMap()});
+      return next;
+    });
+  }
+
+  /// Display names for voter chips; missing profiles fall back to the uid.
+  static Future<List<String>> displayNamesFor(List<String> uids) async {
+    if (uids.isEmpty) return const [];
+    final names = <String, String>{};
+    for (var i = 0; i < uids.length; i += 10) {
+      final chunk = uids.sublist(i, i + 10 > uids.length ? uids.length : i + 10);
+      final snapshot = await _firestore
+          .collection('users')
+          .where(FieldPath.documentId, whereIn: chunk)
+          .get();
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final name = (data['displayName'] ?? data['name'] ?? '') as String;
+        names[doc.id] = name.trim().isEmpty ? doc.id : name.trim();
+      }
+    }
+    return uids.map((uid) => names[uid] ?? uid).toList();
   }
 
   /// Create an automatic post for member updates or new member join

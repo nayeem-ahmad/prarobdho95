@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
 import '../services/role_service.dart';
+import '../models/poll.dart';
 import '../models/post.dart';
 import '../widgets/member_tag_selector.dart';
 import '../widgets/post_date_time_field.dart';
@@ -20,6 +21,8 @@ class _EditPostScreenState extends State<EditPostScreen> {
   bool _isSubmitting = false;
   bool _isAdmin = false;
   late DateTime _postDateTime;
+  Poll? _poll;
+  final _addOptionController = TextEditingController();
 
   @override
   void initState() {
@@ -27,6 +30,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
     _textController = TextEditingController(text: widget.post.text);
     _taggedMembers = List.from(widget.post.taggedMembers);
     _postDateTime = widget.post.createdAt;
+    _poll = widget.post.poll;
     _loadAdmin();
   }
 
@@ -40,6 +44,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
   @override
   void dispose() {
     _textController.dispose();
+    _addOptionController.dispose();
     super.dispose();
   }
 
@@ -121,6 +126,11 @@ class _EditPostScreenState extends State<EditPostScreen> {
               const SizedBox(height: 16),
             ],
 
+            if (_poll != null) ...[
+              _buildPollEditor(),
+              const SizedBox(height: 16),
+            ],
+
             // Tag members button
             OutlinedButton.icon(
               onPressed: _handleTagMembers,
@@ -188,6 +198,151 @@ class _EditPostScreenState extends State<EditPostScreen> {
     );
   }
 
+  Widget _buildPollEditor() {
+    final poll = _poll!;
+    final hasVotes = poll.voteCount > 0;
+    final canAdd = !poll.isClosed() && poll.options.length < Poll.maxOptions;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Poll',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        const SizedBox(height: 8),
+        for (final option in poll.options)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              '• ${option.text} (${option.voterUids.length})',
+              style: const TextStyle(fontSize: 15),
+            ),
+          ),
+        if (canAdd) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _addOptionController,
+                  decoration: const InputDecoration(
+                    hintText: 'Add an option',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: _addPollOption,
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+        ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Allow multiple answers'),
+          value: poll.allowMultiple,
+          onChanged: hasVotes
+              ? null
+              : (value) => setState(
+                    () => _poll = poll.copyWith(allowMultiple: value),
+                  ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Allow members to add options'),
+          value: poll.allowAddOptions,
+          onChanged: poll.isClosed()
+              ? null
+              : (value) => setState(
+                    () => _poll = poll.copyWith(allowAddOptions: value),
+                  ),
+        ),
+        const SizedBox(height: 8),
+        InkWell(
+          onTap: poll.isClosed()
+              ? null
+              : () async {
+                  final now = DateTime.now();
+                  final initial = poll.closesAt ?? now.add(const Duration(days: 7));
+                  final date = await showDatePicker(
+                    context: context,
+                    initialDate: initial,
+                    firstDate: DateTime(now.year, now.month, now.day),
+                    lastDate: DateTime(now.year + 5, 12, 31),
+                  );
+                  if (date == null || !mounted) return;
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.fromDateTime(initial),
+                  );
+                  if (time == null) return;
+                  setState(() {
+                    _poll = poll.copyWith(
+                      closesAt: PostDateTimeField.combineDateAndTime(date, time),
+                    );
+                  });
+                },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: 'Voting closes (optional)',
+              border: const OutlineInputBorder(),
+              suffixIcon: poll.closesAt == null
+                  ? const Icon(Icons.event)
+                  : IconButton(
+                      tooltip: 'Clear close time',
+                      icon: const Icon(Icons.clear),
+                      onPressed: poll.isClosed()
+                          ? null
+                          : () => setState(
+                                () => _poll = poll.copyWith(clearClosesAt: true),
+                              ),
+                    ),
+            ),
+            child: Text(
+              poll.closesAt == null
+                  ? 'No close time'
+                  : PostDateTimeField.formatValue(poll.closesAt!),
+            ),
+          ),
+        ),
+        if (!poll.isClosed())
+          TextButton(
+            onPressed: () => setState(() => _poll = poll.close()),
+            child: const Text('Close poll'),
+          ),
+        if (poll.isClosed())
+          Text(
+            'Voting closed',
+            style: TextStyle(color: Colors.grey[700]),
+          ),
+      ],
+    );
+  }
+
+  void _addPollOption() {
+    final poll = _poll;
+    if (poll == null) return;
+    try {
+      setState(() {
+        _poll = poll.addOption(
+          uid: widget.post.authorUid,
+          text: _addOptionController.text,
+          id: Poll.newOptionId(),
+          authorOverride: true,
+        );
+        _addOptionController.clear();
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
+      );
+    }
+  }
+
   Future<void> _handleTagMembers() async {
     await showDialog(
       context: context,
@@ -220,6 +375,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
         text: text,
         taggedMembers: _taggedMembers,
         createdAt: _isAdmin ? _postDateTime : null,
+        poll: _poll,
       );
 
       if (mounted) {

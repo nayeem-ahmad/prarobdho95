@@ -139,6 +139,20 @@ function samplePost(authorUid, createdAt = new Date()) {
   };
 }
 
+function samplePoll(overrides = {}) {
+  return {
+    allowMultiple: false,
+    allowAddOptions: true,
+    closed: false,
+    closesAt: null,
+    options: [
+      { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: [] },
+      { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+    ],
+    ...overrides,
+  };
+}
+
 test('signed-in member can read posts', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection('posts').doc('post1').set(samplePost('admin1'));
@@ -363,6 +377,153 @@ test('pending user can submit profile fields', async () => {
       displayName: 'Pending One',
       department: 'CSE',
       profileSubmitted: true,
+    }),
+  );
+});
+
+test('member can vote on a live poll', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-vote').set({
+      ...samplePost('admin1'),
+      poll: samplePoll(),
+    });
+  });
+  await assertSucceeds(
+    memberDb().collection('posts').doc('poll-vote').update({
+      poll: samplePoll({
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: ['member1'] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+        ],
+      }),
+    }),
+  );
+});
+
+test('member can add an option when the poll allows it', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-add').set({
+      ...samplePost('admin1'),
+      poll: samplePoll(),
+    });
+  });
+  await assertSucceeds(
+    memberDb().collection('posts').doc('poll-add').update({
+      poll: samplePoll({
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: [] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+          { id: 'c', text: 'Sunday', createdByUid: 'member1', voterUids: [] },
+        ],
+      }),
+    }),
+  );
+});
+
+test('member cannot add an option when the poll forbids it', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-no-add').set({
+      ...samplePost('admin1'),
+      poll: samplePoll({ allowAddOptions: false }),
+    });
+  });
+  await assertFails(
+    memberDb().collection('posts').doc('poll-no-add').update({
+      poll: samplePoll({
+        allowAddOptions: false,
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: [] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+          { id: 'c', text: 'Sunday', createdByUid: 'member1', voterUids: [] },
+        ],
+      }),
+    }),
+  );
+});
+
+test('member cannot close a poll or change its settings', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-lock').set({
+      ...samplePost('admin1'),
+      poll: samplePoll(),
+    });
+  });
+  await assertFails(
+    memberDb().collection('posts').doc('poll-lock').update({
+      poll: samplePoll({ closed: true }),
+    }),
+  );
+  await assertFails(
+    memberDb().collection('posts').doc('poll-lock').update({
+      poll: samplePoll({ allowMultiple: true }),
+    }),
+  );
+});
+
+test('member cannot vote on a closed or scheduled poll', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('posts').doc('poll-closed').set({
+      ...samplePost('admin1'),
+      poll: samplePoll({ closed: true }),
+    });
+    await db.collection('posts').doc('poll-future').set({
+      ...samplePost('admin1', tomorrow()),
+      poll: samplePoll(),
+    });
+  });
+  await assertFails(
+    memberDb().collection('posts').doc('poll-closed').update({
+      poll: samplePoll({
+        closed: true,
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: ['member1'] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+        ],
+      }),
+    }),
+  );
+  await assertFails(
+    memberDb().collection('posts').doc('poll-future').update({
+      poll: samplePoll({
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: ['member1'] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+        ],
+      }),
+    }),
+  );
+});
+
+test('author can close their poll', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-author').set({
+      ...samplePost('groupAdmin1'),
+      poll: samplePoll(),
+    });
+  });
+  await assertSucceeds(
+    groupAdminDb().collection('posts').doc('poll-author').update({
+      poll: samplePoll({ closed: true }),
+    }),
+  );
+});
+
+test('pending user cannot vote on a poll', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('poll-pending').set({
+      ...samplePost('admin1'),
+      poll: samplePoll(),
+    });
+  });
+  await assertFails(
+    pendingDb().collection('posts').doc('poll-pending').update({
+      poll: samplePoll({
+        options: [
+          { id: 'a', text: 'Friday', createdByUid: 'admin1', voterUids: ['pending1'] },
+          { id: 'b', text: 'Saturday', createdByUid: 'admin1', voterUids: [] },
+        ],
+      }),
     }),
   );
 });

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'poll.dart';
 
 /// Tagged member in a post
 class TaggedMember {
@@ -41,6 +42,7 @@ class Post {
   final List<String> likedBy; // UIDs of users who liked
   final int commentsCount;
   final List<TaggedMember> taggedMembers; // List of tagged members
+  final Poll? poll;
 
   Post({
     required this.id,
@@ -53,6 +55,7 @@ class Post {
     this.likedBy = const [],
     this.commentsCount = 0,
     this.taggedMembers = const [],
+    this.poll,
   });
 
   /// Create Post from Firestore document
@@ -72,6 +75,11 @@ class Post {
               ?.map((m) => TaggedMember.fromMap(m as Map<String, dynamic>))
               .toList() ??
           [],
+      poll: Poll.fromMap(
+        data['poll'] is Map
+            ? Map<String, dynamic>.from(data['poll'] as Map)
+            : null,
+      ),
     );
   }
 
@@ -87,6 +95,7 @@ class Post {
       'likedBy': likedBy,
       'commentsCount': commentsCount,
       'taggedMembers': taggedMembers.map((m) => m.toMap()).toList(),
+      if (poll != null) 'poll': poll!.toMap(),
     };
   }
 
@@ -137,6 +146,7 @@ class Post {
     List<String>? likedBy,
     int? commentsCount,
     List<TaggedMember>? taggedMembers,
+    Poll? poll,
   }) {
     return Post(
       id: id ?? this.id,
@@ -149,6 +159,7 @@ class Post {
       likedBy: likedBy ?? this.likedBy,
       commentsCount: commentsCount ?? this.commentsCount,
       taggedMembers: taggedMembers ?? this.taggedMembers,
+      poll: poll ?? this.poll,
     );
   }
 

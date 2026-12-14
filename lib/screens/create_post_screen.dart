@@ -5,8 +5,10 @@ import '../services/cloudinary_service.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
+import '../models/poll.dart';
 import '../models/post.dart';
 import '../widgets/member_tag_selector.dart';
+import '../widgets/poll_composer.dart';
 import '../widgets/post_date_time_field.dart';
 
 class CreatePostScreen extends StatefulWidget {
@@ -29,6 +31,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   bool _isAdmin = false;
   List<TaggedMember> _taggedMembers = [];
   late DateTime _postDateTime;
+  bool _pollEnabled = false;
+  bool _allowMultiple = false;
+  bool _allowAddOptions = true;
+  DateTime? _closesAt;
+  final List<TextEditingController> _optionControllers = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
 
   @override
   void initState() {
@@ -47,7 +57,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   @override
   void dispose() {
     _textController.dispose();
+    for (final controller in _optionControllers) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  bool get _canPost {
+    if (_isSubmitting || _textController.text.trim().isEmpty) return false;
+    if (!_pollEnabled) return true;
+    return Poll.validateForCreate(
+          _optionControllers.map((controller) => controller.text).toList(),
+        ) ==
+        null;
   }
 
   @override
@@ -74,15 +96,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             : null,
         actions: [
           TextButton(
-            onPressed: _isSubmitting || _textController.text.trim().isEmpty
-                ? null
-                : _handleSubmit,
+            onPressed: _canPost ? _handleSubmit : null,
             child: Text(
               'Post',
               style: TextStyle(
-                color: _isSubmitting || _textController.text.trim().isEmpty
-                    ? Colors.white54
-                    : Colors.white,
+                color: _canPost ? Colors.white : Colors.white54,
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
@@ -126,8 +144,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             // Text input
             TextField(
               controller: _textController,
-              decoration: const InputDecoration(
-                hintText: 'What\'s on your mind?',
+              decoration: InputDecoration(
+                hintText: _pollEnabled
+                    ? 'Ask a question...'
+                    : 'What\'s on your mind?',
                 border: InputBorder.none,
               ),
               maxLines: null,
@@ -188,6 +208,32 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _togglePoll,
+              icon: Icon(_pollEnabled ? Icons.poll : Icons.poll_outlined),
+              label: Text(_pollEnabled ? 'Remove poll' : 'Add poll'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+              ),
+            ),
+            if (_pollEnabled) ...[
+              const SizedBox(height: 16),
+              PollComposer(
+                optionControllers: _optionControllers,
+                allowMultiple: _allowMultiple,
+                allowAddOptions: _allowAddOptions,
+                closesAt: _closesAt,
+                onAllowMultiple: (value) =>
+                    setState(() => _allowMultiple = value),
+                onAllowAddOptions: (value) =>
+                    setState(() => _allowAddOptions = value),
+                onClosesAt: (value) => setState(() => _closesAt = value),
+                onAddOption: _addOption,
+                onRemoveOption: _removeOption,
+                onChanged: () => setState(() {}),
+              ),
+            ],
             const SizedBox(height: 16),
 
             // Display tagged members
@@ -309,6 +355,56 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
+  void _togglePoll() {
+    setState(() {
+      _pollEnabled = !_pollEnabled;
+      if (_pollEnabled && _optionControllers.length < 2) {
+        while (_optionControllers.length < 2) {
+          _optionControllers.add(TextEditingController());
+        }
+      }
+    });
+  }
+
+  void _addOption() {
+    if (_optionControllers.length >= Poll.maxOptions) return;
+    setState(() {
+      _optionControllers.add(TextEditingController());
+    });
+  }
+
+  void _removeOption(int index) {
+    if (_optionControllers.length <= Poll.minOptions) return;
+    setState(() {
+      _optionControllers.removeAt(index).dispose();
+    });
+  }
+
+  Poll? _buildPoll() {
+    if (!_pollEnabled) return null;
+    final texts = _optionControllers
+        .map((controller) => controller.text.trim())
+        .where((text) => text.isNotEmpty)
+        .toList();
+    final error = Poll.validateForCreate(texts);
+    if (error != null) {
+      throw StateError(error);
+    }
+    return Poll(
+      allowMultiple: _allowMultiple,
+      allowAddOptions: _allowAddOptions,
+      closesAt: _closesAt,
+      options: [
+        for (var i = 0; i < texts.length; i++)
+          PollOption(
+            id: 'o${DateTime.now().microsecondsSinceEpoch}_$i',
+            text: texts[i],
+            createdByUid: _currentUser?.uid ?? '',
+          ),
+      ],
+    );
+  }
+
   Future<void> _handleTagMembers() async {
     await showDialog(
       context: context,
@@ -360,6 +456,16 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       return;
     }
 
+    Poll? poll;
+    try {
+      poll = _buildPoll();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
     try {
@@ -383,6 +489,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         authorPhotoUrl: _currentUser.photoURL,
         taggedMembers: _taggedMembers,
         createdAt: _isAdmin ? _postDateTime : null,
+        poll: poll,
       );
 
       if (mounted) {
