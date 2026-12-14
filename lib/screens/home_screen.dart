@@ -39,6 +39,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   final GlobalKey<DirectoryScreenState> _directoryKey =
       GlobalKey<DirectoryScreenState>();
+  final GlobalKey<UpdatesScreenState> _updatesKey =
+      GlobalKey<UpdatesScreenState>();
 
   HomeNav get _nav => HomeNav(hasAdminAccess: _hasAdminAccess);
 
@@ -131,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
       case HomeNavTab.updates:
-        return const UpdatesScreen();
+        return UpdatesScreen(key: _updatesKey);
       case HomeNavTab.post:
         return const SizedBox();
       case HomeNavTab.admin:
@@ -232,6 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ).then((success) {
         if (success == true) {
           _go(AppPaths.updates);
+          _updatesKey.currentState?.reload();
         }
       });
       return;
@@ -256,6 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((success) {
       if (success == true) {
         _go(AppPaths.updates);
+        _updatesKey.currentState?.reload();
       }
     });
   }

@@ -74,6 +74,10 @@ service cloud.firestore {
       function willBeLive() {
         return request.resource.data.createdAt <= request.time + duration.value(2, 'm');
       }
+      function parentPostIsLive() {
+        return get(/databases/$(database)/documents/posts/$(postId)).data.createdAt
+               <= request.time + duration.value(2, 'm');
+      }
 
       // Members read live posts; admins can also read scheduled (future) posts
       allow read: if isAuthenticated() && (isLivePost() || isAdmin());
@@ -89,9 +93,10 @@ service cloud.firestore {
       // Anyone authenticated can update likedBy only.
       allow update: if isAuthenticated() &&
                      (isAdmin() ||
-                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']) ||
-                      (request.auth.uid == resource.data.authorUid &&
-                       request.resource.data.createdAt == resource.data.createdAt));
+                      (isLivePost() &&
+                       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']) ||
+                        (request.auth.uid == resource.data.authorUid &&
+                         request.resource.data.createdAt == resource.data.createdAt))));
       
       // Users can only delete their own posts
       allow delete: if isAuthenticated() && 
@@ -99,12 +104,13 @@ service cloud.firestore {
       
       // Comments subcollection
       match /comments/{commentId} {
-        // Anyone authenticated can read comments
-        allow read: if isAuthenticated();
+        // Live posts: any member. Scheduled posts: admins only.
+        allow read: if isAuthenticated() && (isAdmin() || parentPostIsLive());
         
-        // Users can create comments on any post
+        // Users can create comments on live posts (admins also on scheduled)
         allow create: if isAuthenticated() && 
-                       request.auth.uid == request.resource.data.authorUid;
+                       request.auth.uid == request.resource.data.authorUid &&
+                       (isAdmin() || parentPostIsLive());
         
         // Users can only delete their own comments
         allow delete: if isAuthenticated() && 

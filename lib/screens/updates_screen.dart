@@ -13,10 +13,10 @@ class UpdatesScreen extends StatefulWidget {
   const UpdatesScreen({super.key});
 
   @override
-  State<UpdatesScreen> createState() => _UpdatesScreenState();
+  State<UpdatesScreen> createState() => UpdatesScreenState();
 }
 
-class _UpdatesScreenState extends State<UpdatesScreen> {
+class UpdatesScreenState extends State<UpdatesScreen> {
   final _currentUser = FirebaseService.currentUser;
   final _scrollController = ScrollController();
   
@@ -138,6 +138,8 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       }
     }
   }
+
+  Future<void> reload() => _refreshPosts();
 
   Future<void> _refreshPosts() async {
     _lastPostId = null;
@@ -289,11 +291,15 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 title: Text(
-                  post.text,
-                  maxLines: 2,
+                  post.authorName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  '${post.scheduledSubtitle}\n${post.text}',
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(post.scheduledSubtitle),
+                isThreeLine: true,
                 trailing: _PostOverflowMenu(
                   isOwnPost: isOwnPost,
                   isAdmin: _isAdmin,

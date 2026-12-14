@@ -220,6 +220,67 @@ test('member cannot read a post moved into the future', async () => {
   await assertFails(memberDb().collection('posts').doc('will-hide').get());
 });
 
+test('member cannot read comments on a future post', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('posts').doc('future-comments').set(
+      samplePost('admin1', tomorrow()),
+    );
+    await db
+      .collection('posts')
+      .doc('future-comments')
+      .collection('comments')
+      .doc('c1')
+      .set({
+        authorUid: 'admin1',
+        authorName: 'Admin',
+        text: 'Secret',
+        createdAt: new Date(),
+      });
+  });
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('future-comments')
+      .collection('comments')
+      .get(),
+  );
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('future-comments')
+      .collection('comments')
+      .doc('c1')
+      .get(),
+  );
+  await assertSucceeds(
+    adminDb()
+      .collection('posts')
+      .doc('future-comments')
+      .collection('comments')
+      .doc('c1')
+      .get(),
+  );
+});
+
+test('member cannot like a future post', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('future-like').set(
+      samplePost('admin1', tomorrow()),
+    );
+  });
+  await assertFails(
+    memberDb().collection('posts').doc('future-like').update({
+      likedBy: ['member1'],
+    }),
+  );
+  await assertSucceeds(
+    adminDb().collection('posts').doc('future-like').update({
+      likedBy: ['admin1'],
+    }),
+  );
+});
+
 test('signed-in member can read Home content', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection('siteContent').doc('home').set({
