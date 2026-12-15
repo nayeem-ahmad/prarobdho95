@@ -144,7 +144,12 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (tab) {
       case HomeNavTab.home:
       case HomeNavTab.updates:
-        return CommunityHomeScreen(updatesKey: _updatesKey);
+        return CommunityHomeScreen(
+          updatesKey: _updatesKey,
+          canPost: _nav.canPost,
+          onCreatePost: _showCreatePostModal,
+          onSeeAllDirectory: () => _go(AppPaths.directory),
+        );
       case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
       case HomeNavTab.feedback:

@@ -24,10 +24,10 @@ Post _pollPost({String? imageUrl}) {
 Widget _cardHost(Post post) {
   return MaterialApp(
     home: Scaffold(
-      body: Center(
+      body: Align(
+        alignment: Alignment.topCenter,
         child: SizedBox(
           width: 320,
-          height: 427,
           child: DesktopPostCard(
             post: post,
             currentUserUid: 'member',
@@ -63,5 +63,18 @@ void main() {
 
     expect(find.text('Yes, I am in'), findsOneWidget);
     expect(find.text('Maybe'), findsOneWidget);
+  });
+
+  testWidgets('web poll card keeps likes just under the poll', (tester) async {
+    await tester.pumpWidget(_cardHost(_pollPost()));
+
+    final optionBottom = tester.getBottomLeft(find.text('Maybe')).dy;
+    final likeTop = tester.getTopLeft(find.byIcon(Icons.favorite_border)).dy;
+    expect(likeTop - optionBottom, lessThan(120));
+
+    final cardBottom = tester.getBottomLeft(find.byType(Card)).dy;
+    final likeBottom =
+        tester.getBottomLeft(find.byIcon(Icons.favorite_border)).dy;
+    expect(cardBottom - likeBottom, lessThan(24));
   });
 }

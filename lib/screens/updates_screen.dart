@@ -5,6 +5,7 @@ import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/home_feed_layout.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
@@ -167,8 +168,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
   Widget _buildPostsView(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = kIsWeb && screenWidth >= 900;
-    final crossAxisCount =
-        screenWidth >= 1200 ? 3 : (screenWidth >= 900 ? 2 : 1);
+    final crossAxisCount = HomeFeedLayout.feedColumnsForWindow(screenWidth);
     final isEmpty = !_isInitialLoad &&
         _posts.isEmpty &&
         _scheduledPosts.isEmpty;
@@ -193,31 +193,26 @@ class UpdatesScreenState extends State<UpdatesScreen> {
           if (isDesktop)
             SliverPadding(
               padding: const EdgeInsets.all(16),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 0.75,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final post = _posts[index];
-                    return DesktopPostCard(
-                      post: post,
-                      currentUserUid: _currentUser?.uid ?? '',
-                      isAdmin: _isAdmin,
-                      onLike: () => _handleLike(post),
-                      onComment: () => _handleComment(post),
-                      onEdit: () => _handleEdit(post),
-                      onDelete: () => _handleDelete(post),
-                      onVotePoll: (optionId) => _handleVotePoll(post, optionId),
-                      onAddPollOption: (text) =>
-                          _handleAddPollOption(post, text),
-                      onClosePoll: () => _handleClosePoll(post),
-                    );
-                  },
-                  childCount: _posts.length,
+              sliver: SliverToBoxAdapter(
+                child: _DesktopMasonry(
+                  columns: crossAxisCount,
+                  children: [
+                    for (final post in _posts)
+                      DesktopPostCard(
+                        post: post,
+                        currentUserUid: _currentUser?.uid ?? '',
+                        isAdmin: _isAdmin,
+                        onLike: () => _handleLike(post),
+                        onComment: () => _handleComment(post),
+                        onEdit: () => _handleEdit(post),
+                        onDelete: () => _handleDelete(post),
+                        onVotePoll: (optionId) =>
+                            _handleVotePoll(post, optionId),
+                        onAddPollOption: (text) =>
+                            _handleAddPollOption(post, text),
+                        onClosePoll: () => _handleClosePoll(post),
+                      ),
+                  ],
                 ),
               ),
             )
@@ -868,6 +863,39 @@ class _PostCardState extends State<_PostCard> {
   }
 }
 
+class _DesktopMasonry extends StatelessWidget {
+  final int columns;
+  final List<Widget> children;
+
+  const _DesktopMasonry({required this.columns, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = List.generate(columns, (_) => <Widget>[]);
+    for (var i = 0; i < children.length; i++) {
+      cols[i % columns].add(children[i]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var c = 0; c < columns; c++) ...[
+          if (c > 0) const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              children: [
+                for (var i = 0; i < cols[c].length; i++) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  cols[c][i],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Desktop-optimized post card for grid layout
 class DesktopPostCard extends StatefulWidget {
   final Post post;
@@ -909,6 +937,7 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
 
     return Card(
       elevation: 2,
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -916,11 +945,12 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
       child: InkWell(
         onTap: () => _showPostDetail(context),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (hasImage)
-              Expanded(
-                flex: 3,
+              AspectRatio(
+                aspectRatio: 4 / 3,
                 child: Image.network(
                   widget.post.imageUrl!,
                   width: double.infinity,
@@ -935,163 +965,157 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
                   },
                 ),
               ),
-            Expanded(
-              flex: hasImage ? 2 : 1,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 14,
-                          backgroundImage: widget.post.authorPhotoUrl != null
-                              ? NetworkImage(widget.post.authorPhotoUrl!)
-                              : null,
-                          child: widget.post.authorPhotoUrl == null
-                              ? Text(
-                                  widget.post.authorName[0].toUpperCase(),
-                                  style: const TextStyle(fontSize: 12),
-                                )
-                              : null,
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundImage: widget.post.authorPhotoUrl != null
+                            ? NetworkImage(widget.post.authorPhotoUrl!)
+                            : null,
+                        child: widget.post.authorPhotoUrl == null
+                            ? Text(
+                                widget.post.authorName[0].toUpperCase(),
+                                style: const TextStyle(fontSize: 12),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.post.authorName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              widget.post.getTimeAgo(),
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      ),
+                      _PostOverflowMenu(
+                        isOwnPost: isOwnPost,
+                        isAdmin: widget.isAdmin,
+                        onEdit: widget.onEdit,
+                        onDelete: widget.onDelete,
+                        iconSize: 18,
+                      ),
+                    ],
+                  ),
+                  if (widget.post.text.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.post.text,
+                      style: const TextStyle(fontSize: 13),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  if (hasPoll) ...[
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {},
+                      child: PostPollCard(
+                        poll: widget.post.poll!,
+                        currentUserUid: widget.currentUserUid,
+                        canManage: isOwnPost || widget.isAdmin,
+                        onVote: widget.onVotePoll,
+                        onAddOption: widget.onAddPollOption,
+                        onClose: (isOwnPost || widget.isAdmin)
+                            ? widget.onClosePoll
+                            : null,
+                        resolveNames: PostService.displayNamesFor,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: widget.onLike,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                widget.post.authorName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              Icon(
+                                isLiked
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                color: isLiked
+                                    ? Colors.red
+                                    : Colors.grey[600],
+                                size: 18,
                               ),
-                              Text(
-                                widget.post.getTimeAgo(),
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontSize: 11,
+                              if (widget.post.likesCount > 0) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${widget.post.likesCount}',
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
-                        _PostOverflowMenu(
-                          isOwnPost: isOwnPost,
-                          isAdmin: widget.isAdmin,
-                          onEdit: widget.onEdit,
-                          onDelete: widget.onDelete,
-                          iconSize: 18,
-                        ),
-                      ],
-                    ),
-                    if (widget.post.text.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.post.text,
-                        style: const TextStyle(fontSize: 13),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                    if (hasPoll) ...[
-                      const SizedBox(height: 8),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: GestureDetector(
-                            onTap: () {},
-                            child: PostPollCard(
-                              poll: widget.post.poll!,
-                              currentUserUid: widget.currentUserUid,
-                              canManage: isOwnPost || widget.isAdmin,
-                              onVote: widget.onVotePoll,
-                              onAddOption: widget.onAddPollOption,
-                              onClose: (isOwnPost || widget.isAdmin)
-                                  ? widget.onClosePoll
-                                  : null,
-                              resolveNames: PostService.displayNamesFor,
-                            ),
+                      const SizedBox(width: 12),
+                      InkWell(
+                        onTap: widget.onComment,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.mode_comment_outlined,
+                                color: Colors.grey[600],
+                                size: 18,
+                              ),
+                              if (widget.post.commentsCount > 0) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${widget.post.commentsCount}',
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
-                    ] else
-                      const Spacer(),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: widget.onLike,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  isLiked
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  color: isLiked
-                                      ? Colors.red
-                                      : Colors.grey[600],
-                                  size: 18,
-                                ),
-                                if (widget.post.likesCount > 0) ...[
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${widget.post.likesCount}',
-                                    style: TextStyle(
-                                      color: Colors.grey[600],
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        InkWell(
-                          onTap: widget.onComment,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.mode_comment_outlined,
-                                  color: Colors.grey[600],
-                                  size: 18,
-                                ),
-                                if (widget.post.commentsCount > 0) ...[
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${widget.post.commentsCount}',
-                                    style: TextStyle(
-                                      color: Colors.grey[600],
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],

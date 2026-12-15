@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:prarobdho95/utils/home_classmates.dart';
+import 'package:prarobdho95/widgets/home_classmates_card.dart';
+import 'package:prarobdho95/widgets/home_composer_bar.dart';
+
+Classmate _classmate(String id, String name, {String dept = 'CE'}) {
+  return Classmate(
+    id: id,
+    data: {
+      'displayName': name,
+      'department': dept,
+      'currentDistrict': 'Dhaka',
+      'approvalStatus': 'approved',
+    },
+  );
+}
+
+void main() {
+  testWidgets('classmates card lists members and See all', (tester) async {
+    Classmate? tapped;
+    var seeAll = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeClassmatesCard(
+            members: [
+              _classmate('u1', 'Ada'),
+              _classmate('u2', 'Nayeem'),
+            ],
+            onSeeAll: () => seeAll = true,
+            onTap: (member) => tapped = member,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Classmates'), findsOneWidget);
+    expect(find.text('Ada'), findsOneWidget);
+    expect(find.text('Nayeem'), findsOneWidget);
+    expect(find.text('CE · Dhaka'), findsNWidgets(2));
+
+    await tester.tap(find.text('Ada'));
+    expect(tapped?.id, 'u1');
+
+    await tester.tap(find.byKey(const Key('home-classmates-see-all')));
+    expect(seeAll, isTrue);
+  });
+
+  testWidgets('composer bar shows the share hint', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeComposerBar(onTap: () => tapped = true),
+        ),
+      ),
+    );
+
+    expect(find.text('Share an update with the batch…'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-composer')));
+    expect(tapped, isTrue);
+  });
+}

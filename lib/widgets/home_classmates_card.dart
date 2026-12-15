@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import '../utils/home_classmates.dart';
+
+class HomeClassmatesCard extends StatelessWidget {
+  final List<Classmate> members;
+  final VoidCallback? onSeeAll;
+  final ValueChanged<Classmate>? onTap;
+
+  const HomeClassmatesCard({
+    super.key,
+    required this.members,
+    this.onSeeAll,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      key: const Key('home-classmates'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Classmates',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryColor,
+                          ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('home-classmates-see-all'),
+                    onPressed: onSeeAll,
+                    child: const Text('See all'),
+                  ),
+                ],
+              ),
+            ),
+            for (final member in members)
+              ListTile(
+                key: Key('home-classmate-${member.id}'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                leading: CircleAvatar(
+                  backgroundColor: AppTheme.primaryLight,
+                  backgroundImage: member.photoUrl.isNotEmpty
+                      ? NetworkImage(member.photoUrl)
+                      : null,
+                  child: member.photoUrl.isEmpty
+                      ? Text(
+                          member.displayName[0].toUpperCase(),
+                          style: const TextStyle(
+                            color: AppTheme.primaryColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : null,
+                ),
+                title: Text(
+                  member.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: member.subtitle.isEmpty
+                    ? null
+                    : Text(
+                        member.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                onTap: onTap == null ? null : () => onTap!(member),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
