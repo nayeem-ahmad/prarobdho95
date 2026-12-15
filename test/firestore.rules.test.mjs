@@ -573,6 +573,7 @@ function sampleSuggestion(authorUid, extra = {}) {
     authorUid,
     authorName: 'Member',
     text: 'Hold a reunion in Dhaka',
+    type: 'improvement',
     createdAt: new Date(),
     upvotedBy: [],
     status: 'open',
@@ -585,6 +586,22 @@ function member2Db() {
     .authenticatedContext('member2', { email: 'other@example.com' })
     .firestore();
 }
+
+test('member must set a valid feedback type on create', async () => {
+  const missingType = sampleSuggestion('member1');
+  delete missingType.type;
+  await assertFails(memberDb().collection('suggestions').add(missingType));
+  await assertFails(
+    memberDb().collection('suggestions').add(
+      sampleSuggestion('member1', { type: 'idea' }),
+    ),
+  );
+  await assertSucceeds(
+    memberDb().collection('suggestions').add(
+      sampleSuggestion('member1', { type: 'bugFix' }),
+    ),
+  );
+});
 
 test('approved member can create and read suggestions', async () => {
   const ref = await assertSucceeds(

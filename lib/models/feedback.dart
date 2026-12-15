@@ -1,16 +1,63 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum SuggestionStatus { open, done }
+enum FeedbackStatus { open, done }
 
-class Suggestion {
-  const Suggestion({
+enum FeedbackType {
+  bugFix,
+  improvement,
+  featureRequest,
+  other;
+
+  String get wire {
+    switch (this) {
+      case FeedbackType.bugFix:
+        return 'bugFix';
+      case FeedbackType.improvement:
+        return 'improvement';
+      case FeedbackType.featureRequest:
+        return 'featureRequest';
+      case FeedbackType.other:
+        return 'other';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case FeedbackType.bugFix:
+        return 'Bug Fix Request';
+      case FeedbackType.improvement:
+        return 'Improvement Suggestion';
+      case FeedbackType.featureRequest:
+        return 'New Feature Request';
+      case FeedbackType.other:
+        return 'Other';
+    }
+  }
+
+  static FeedbackType from(String? value) {
+    switch (value) {
+      case 'bugFix':
+        return FeedbackType.bugFix;
+      case 'featureRequest':
+        return FeedbackType.featureRequest;
+      case 'other':
+        return FeedbackType.other;
+      default:
+        return FeedbackType.improvement;
+    }
+  }
+}
+
+class FeedbackItem {
+  const FeedbackItem({
     required this.id,
     required this.authorUid,
     required this.authorName,
     required this.text,
     required this.createdAt,
+    this.type = FeedbackType.improvement,
     this.upvotedBy = const [],
-    this.status = SuggestionStatus.open,
+    this.status = FeedbackStatus.open,
     this.resolvedAt,
     this.resolvedByUid,
     this.resolvedByName,
@@ -20,15 +67,16 @@ class Suggestion {
   final String authorUid;
   final String authorName;
   final String text;
+  final FeedbackType type;
   final DateTime createdAt;
   final List<String> upvotedBy;
-  final SuggestionStatus status;
+  final FeedbackStatus status;
   final DateTime? resolvedAt;
   final String? resolvedByUid;
   final String? resolvedByName;
 
-  bool get isOpen => status == SuggestionStatus.open;
-  bool get isDone => status == SuggestionStatus.done;
+  bool get isOpen => status == FeedbackStatus.open;
+  bool get isDone => status == FeedbackStatus.done;
   int get upvoteCount => upvotedBy.length;
 
   bool isUpvotedBy(String uid) => upvotedBy.contains(uid);
@@ -40,18 +88,18 @@ class Suggestion {
     return isOpen && authorUid == uid;
   }
 
-  static SuggestionStatus statusFrom(String? value) {
-    return value == 'done' ? SuggestionStatus.done : SuggestionStatus.open;
+  static FeedbackStatus statusFrom(String? value) {
+    return value == 'done' ? FeedbackStatus.done : FeedbackStatus.open;
   }
 
-  static String statusTo(SuggestionStatus status) {
-    return status == SuggestionStatus.done ? 'done' : 'open';
+  static String statusTo(FeedbackStatus status) {
+    return status == FeedbackStatus.done ? 'done' : 'open';
   }
 
   static String? validateText(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) {
-      return 'Enter a suggestion';
+      return 'Enter your feedback';
     }
     if (text.length > 1000) {
       return 'Keep it under 1000 characters';
@@ -59,8 +107,8 @@ class Suggestion {
     return null;
   }
 
-  static List<Suggestion> ranked(Iterable<Suggestion> items) {
-    final copy = List<Suggestion>.from(items);
+  static List<FeedbackItem> ranked(Iterable<FeedbackItem> items) {
+    final copy = List<FeedbackItem>.from(items);
     copy.sort((a, b) {
       if (a.isOpen != b.isOpen) {
         return a.isOpen ? -1 : 1;
@@ -74,16 +122,17 @@ class Suggestion {
     return copy;
   }
 
-  factory Suggestion.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    return Suggestion.fromMap(doc.id, doc.data() ?? {});
+  factory FeedbackItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    return FeedbackItem.fromMap(doc.id, doc.data() ?? {});
   }
 
-  factory Suggestion.fromMap(String id, Map<String, dynamic> data) {
-    return Suggestion(
+  factory FeedbackItem.fromMap(String id, Map<String, dynamic> data) {
+    return FeedbackItem(
       id: id,
       authorUid: (data['authorUid'] as String?) ?? '',
       authorName: (data['authorName'] as String?) ?? 'Unknown',
       text: (data['text'] as String?) ?? '',
+      type: FeedbackType.from(data['type'] as String?),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       upvotedBy: List<String>.from(data['upvotedBy'] ?? const []),
       status: statusFrom(data['status'] as String?),
@@ -98,6 +147,7 @@ class Suggestion {
       'authorUid': authorUid,
       'authorName': authorName,
       'text': text,
+      'type': type.wire,
       'createdAt': Timestamp.fromDate(createdAt),
       'upvotedBy': upvotedBy,
       'status': statusTo(status),
@@ -108,10 +158,10 @@ class Suggestion {
   }
 }
 
-class SuggestionComment {
-  const SuggestionComment({
+class FeedbackComment {
+  const FeedbackComment({
     required this.id,
-    required this.suggestionId,
+    required this.feedbackId,
     required this.authorUid,
     required this.authorName,
     required this.text,
@@ -119,7 +169,7 @@ class SuggestionComment {
   });
 
   final String id;
-  final String suggestionId;
+  final String feedbackId;
   final String authorUid;
   final String authorName;
   final String text;
@@ -151,14 +201,14 @@ class SuggestionComment {
 
   String get displayLine => '$authorName · $formattedDateTime';
 
-  factory SuggestionComment.fromDoc(
+  factory FeedbackComment.fromDoc(
     DocumentSnapshot<Map<String, dynamic>> doc, {
-    required String suggestionId,
+    required String feedbackId,
   }) {
     final data = doc.data() ?? {};
-    return SuggestionComment(
+    return FeedbackComment(
       id: doc.id,
-      suggestionId: suggestionId,
+      feedbackId: feedbackId,
       authorUid: (data['authorUid'] as String?) ?? '',
       authorName: (data['authorName'] as String?) ?? 'Unknown',
       text: (data['text'] as String?) ?? '',

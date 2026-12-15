@@ -11,7 +11,6 @@ import 'screens/clear_data_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/membership_registration_screen.dart';
 import 'screens/notifications_screen.dart';
-import 'screens/suggestions_screen.dart';
 import 'screens/pending_approval_screen.dart';
 import 'screens/signin_screen.dart';
 import 'screens/update_role_screen.dart';
@@ -198,13 +197,6 @@ class AppRouterDelegate extends RouterDelegate<String>
             child: NotificationsScreen(),
           ),
         );
-      } else if (AppPaths.showsSuggestions(_path)) {
-        pages.add(
-          const MaterialPage<void>(
-            key: ValueKey('suggestions'),
-            child: SuggestionsScreen(),
-          ),
-        );
       } else if (_path == AppPaths.adminImport) {
         pages.add(
           const MaterialPage<void>(
@@ -235,7 +227,6 @@ class AppRouterDelegate extends RouterDelegate<String>
       onDidRemovePage: (page) {
         final key = page.key;
         if (key == const ValueKey('notifications') ||
-            key == const ValueKey('suggestions') ||
             key == const ValueKey('admin-import') ||
             key == const ValueKey('update-role') ||
             key == const ValueKey('clear-data')) {

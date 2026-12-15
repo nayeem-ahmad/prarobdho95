@@ -10,7 +10,7 @@ import 'insights_screen.dart';
 import 'updates_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
-import 'suggestions_screen.dart';
+import 'feedback_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
@@ -83,15 +83,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openSuggestions() {
+  void _openFeedback() {
     if (widget.onPathChanged != null) {
-      widget.onPathChanged!(AppPaths.suggestions);
+      widget.onPathChanged!(AppPaths.feedback);
       return;
     }
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const SuggestionsScreen(),
+        builder: (context) => const FeedbackScreen(),
       ),
     );
   }
@@ -148,6 +148,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return DirectoryScreen(key: _directoryKey);
       case HomeNavTab.updates:
         return UpdatesScreen(key: _updatesKey);
+      case HomeNavTab.feedback:
+        return FeedbackScreen(
+          embedded: ResponsiveUtils.useWebLayout(context),
+          onClose: ResponsiveUtils.useWebLayout(context)
+              ? null
+              : () => _go(AppPaths.home),
+        );
       case HomeNavTab.post:
         return const SizedBox();
       case HomeNavTab.admin:
@@ -187,6 +194,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.people),
             label: 'Directory',
           );
+        case HomeNavTab.feedback:
+          return const NavigationDestination(
+            icon: Icon(Icons.feedback_outlined),
+            selectedIcon: Icon(Icons.feedback),
+            label: 'Feedback',
+          );
         case HomeNavTab.admin:
           return const NavigationDestination(
             icon: Icon(Icons.admin_panel_settings),
@@ -216,6 +229,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.campaign_outlined),
             selectedIcon: Icon(Icons.campaign_rounded),
             label: Text('Updates'),
+          );
+        case HomeNavTab.feedback:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.feedback_outlined),
+            selectedIcon: Icon(Icons.feedback),
+            label: Text('Feedback'),
           );
         case HomeNavTab.admin:
           return const NavigationRailDestination(
@@ -468,11 +487,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.add, color: Colors.white),
                     label: const Text('Create Post', style: TextStyle(color: Colors.white)),
                   ),
-                IconButton(
-                  icon: const Icon(Icons.lightbulb_outline, color: Colors.white),
-                  onPressed: _openSuggestions,
-                  tooltip: 'Suggestions',
-                ),
                 // Notification bell icon with badge
                 IconButton(
                   icon: StreamBuilder<int>(
@@ -617,6 +631,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return Icons.people;
       case HomeNavTab.updates:
         return Icons.campaign_rounded;
+      case HomeNavTab.feedback:
+        return Icons.feedback;
       case HomeNavTab.admin:
         return Icons.admin_panel_settings;
       case HomeNavTab.post:
@@ -625,6 +641,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMobileLayout(BuildContext context) {
+    if (AppPaths.homeTabFor(widget.path) == HomeNavTab.feedback) {
+      return _screenFor(HomeNavTab.feedback);
+    }
+
     final colorScheme = Theme.of(context).colorScheme;
     final screens = _getMobileScreens();
     final destinations = _getMobileDestinations();
@@ -634,11 +654,6 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(_getAppBarTitle(context, false)),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.lightbulb_outline),
-            onPressed: _openSuggestions,
-            tooltip: 'Suggestions',
-          ),
           // Notification bell icon with badge
           IconButton(
             icon: StreamBuilder<int>(
@@ -795,6 +810,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             });
+          },
+        ),
+        PopupMenuItem(
+          child: const Row(
+            children: [
+              Icon(Icons.feedback_outlined, size: 20),
+              SizedBox(width: 12),
+              Text('Feedback'),
+            ],
+          ),
+          onTap: () {
+            Future.delayed(Duration.zero, _openFeedback);
           },
         ),
         if (_hasAdminAccess)

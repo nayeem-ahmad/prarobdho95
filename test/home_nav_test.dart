@@ -5,10 +5,15 @@ void main() {
   group('member', () {
     const nav = HomeNav(hasAdminAccess: false);
 
-    test('web tabs are Home, Directory, Updates', () {
+    test('web tabs are Home, Directory, Updates, Feedback', () {
       expect(
         nav.webTabs,
-        [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates],
+        [
+          HomeNavTab.home,
+          HomeNavTab.directory,
+          HomeNavTab.updates,
+          HomeNavTab.feedback,
+        ],
       );
     });
 
@@ -29,25 +34,28 @@ void main() {
       expect(nav.showCreatePostOnWeb(2), isFalse);
     });
 
-    test('web index 1 is Directory and 2 is Updates', () {
+    test('web index 1 is Directory, 2 is Updates, and 3 is Feedback', () {
       expect(nav.webTabAt(0), HomeNavTab.home);
       expect(nav.webTitle(0), 'Home');
       expect(nav.webTabAt(1), HomeNavTab.directory);
       expect(nav.webTabAt(2), HomeNavTab.updates);
       expect(nav.webTitle(2), 'Updates');
+      expect(nav.webTabAt(3), HomeNavTab.feedback);
+      expect(nav.webTitle(3), 'Feedback');
     });
   });
 
   group('admin', () {
     const nav = HomeNav(hasAdminAccess: true);
 
-    test('web tabs keep Home, Directory, Updates, Admin', () {
+    test('web tabs keep Home, Directory, Updates, Feedback, Admin', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
           HomeNavTab.updates,
+          HomeNavTab.feedback,
           HomeNavTab.admin,
         ],
       );

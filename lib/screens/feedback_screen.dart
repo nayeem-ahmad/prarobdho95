@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../models/suggestion.dart';
+import '../models/feedback.dart';
+import '../services/feedback_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
-import '../services/suggestion_service.dart';
 import '../theme/app_theme.dart';
 
-class SuggestionsScreen extends StatefulWidget {
-  const SuggestionsScreen({
+class FeedbackScreen extends StatefulWidget {
+  const FeedbackScreen({
     super.key,
-    this.suggestions,
-    this.commentsBySuggestionId = const {},
+    this.items,
+    this.commentsByFeedbackId = const {},
     this.currentUserId = '',
     this.currentUserName = '',
     this.isAdmin,
+    this.embedded = false,
+    this.onClose,
     this.onShare,
     this.onToggleUpvote,
     this.onMarkDone,
@@ -21,25 +23,27 @@ class SuggestionsScreen extends StatefulWidget {
     this.onDelete,
   });
 
-  final List<Suggestion>? suggestions;
-  final Map<String, List<SuggestionComment>> commentsBySuggestionId;
+  final List<FeedbackItem>? items;
+  final Map<String, List<FeedbackComment>> commentsByFeedbackId;
   final String currentUserId;
   final String currentUserName;
   final bool? isAdmin;
-  final Future<void> Function(String text)? onShare;
+  final bool embedded;
+  final VoidCallback? onClose;
+  final Future<void> Function(FeedbackType type, String text)? onShare;
   final Future<void> Function(String id)? onToggleUpvote;
   final Future<void> Function(String id)? onMarkDone;
   final Future<void> Function(String id, String text)? onAddComment;
   final Future<void> Function(String id)? onDelete;
 
   @override
-  State<SuggestionsScreen> createState() => _SuggestionsScreenState();
+  State<FeedbackScreen> createState() => _FeedbackScreenState();
 }
 
-class _SuggestionsScreenState extends State<SuggestionsScreen> {
+class _FeedbackScreenState extends State<FeedbackScreen> {
   bool _loadedAdmin = false;
 
-  bool get _injected => widget.suggestions != null;
+  bool get _injected => widget.items != null;
 
   String get _uid => _injected
       ? widget.currentUserId
@@ -68,13 +72,14 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     }
   }
 
-  Future<void> _share(String text) async {
+  Future<void> _share(FeedbackType type, String text) async {
     if (widget.onShare != null) {
-      await widget.onShare!(text);
+      await widget.onShare!(type, text);
       return;
     }
-    await SuggestionService.create(
+    await FeedbackService.create(
       text: text,
+      type: type,
       authorUid: _uid,
       authorName: _name,
     );
@@ -85,7 +90,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       await widget.onToggleUpvote!(id);
       return;
     }
-    await SuggestionService.toggleUpvote(suggestionId: id, uid: _uid);
+    await FeedbackService.toggleUpvote(feedbackId: id, uid: _uid);
   }
 
   Future<void> _markDone(String id) async {
@@ -93,8 +98,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       await widget.onMarkDone!(id);
       return;
     }
-    await SuggestionService.markDone(
-      suggestionId: id,
+    await FeedbackService.markDone(
+      feedbackId: id,
       uid: _uid,
       name: _name,
     );
@@ -105,8 +110,8 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       await widget.onAddComment!(id, text);
       return;
     }
-    await SuggestionService.addComment(
-      suggestionId: id,
+    await FeedbackService.addComment(
+      feedbackId: id,
       authorUid: _uid,
       authorName: _name,
       text: text,
@@ -118,37 +123,35 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       await widget.onDelete!(id);
       return;
     }
-    await SuggestionService.delete(id);
+    await FeedbackService.delete(id);
   }
 
   Future<void> _openShareDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (context) => _ShareSuggestionDialog(onSubmit: _share),
+      builder: (context) => _ShareFeedbackDialog(onSubmit: _share),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     if (_injected) {
-      return _scaffold(widget.suggestions!);
+      return _scaffold(widget.items!);
     }
 
-    return StreamBuilder<List<Suggestion>>(
-      stream: SuggestionService.watchAll(),
+    return StreamBuilder<List<FeedbackItem>>(
+      stream: FeedbackService.watchAll(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Suggestions')),
+          return _frame(
             body: const Center(child: CircularProgressIndicator()),
           );
         }
         if (snapshot.hasError) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Suggestions')),
+          return _frame(
             body: Center(
-              child: Text('Could not load suggestions: ${snapshot.error}'),
+              child: Text('Could not load feedback: ${snapshot.error}'),
             ),
           );
         }
@@ -157,41 +160,28 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     );
   }
 
-  Widget _scaffold(List<Suggestion> suggestions) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Suggestions'),
-        actions: [
-          TextButton(
-            onPressed: _openShareDialog,
-            child: const Text(
-              'Share',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      backgroundColor: AppTheme.primaryLighter,
-      body: suggestions.isEmpty
+  Widget _scaffold(List<FeedbackItem> items) {
+    return _frame(
+      body: items.isEmpty
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'No suggestions yet. Share one for the group to see and upvote.',
+                  'No feedback yet. Share a bug, improvement, or idea for the group to see and upvote.',
                   textAlign: TextAlign.center,
                 ),
               ),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: suggestions.length,
+              itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final item = suggestions[index];
-                return _SuggestionCard(
-                  suggestion: item,
+                final item = items[index];
+                return _FeedbackCard(
+                  item: item,
                   comments: _injected
-                      ? widget.commentsBySuggestionId[item.id] ?? const []
+                      ? widget.commentsByFeedbackId[item.id] ?? const []
                       : null,
                   currentUserId: _uid,
                   isAdmin: _isAdmin,
@@ -206,19 +196,68 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             ),
     );
   }
+
+  Widget _shareButton({required Color color}) {
+    return TextButton(
+      onPressed: _openShareDialog,
+      child: Text(
+        'Share',
+        style: TextStyle(color: color),
+      ),
+    );
+  }
+
+  Widget _frame({required Widget body}) {
+    if (widget.embedded) {
+      return ColoredBox(
+        color: AppTheme.primaryLighter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: _shareButton(color: AppTheme.primaryColor),
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Feedback'),
+        leading: widget.onClose == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: widget.onClose,
+              ),
+        actions: [
+          _shareButton(color: Colors.white),
+        ],
+      ),
+      backgroundColor: AppTheme.primaryLighter,
+      body: body,
+    );
+  }
 }
 
-class _ShareSuggestionDialog extends StatefulWidget {
-  const _ShareSuggestionDialog({required this.onSubmit});
+class _ShareFeedbackDialog extends StatefulWidget {
+  const _ShareFeedbackDialog({required this.onSubmit});
 
-  final Future<void> Function(String text) onSubmit;
+  final Future<void> Function(FeedbackType type, String text) onSubmit;
 
   @override
-  State<_ShareSuggestionDialog> createState() => _ShareSuggestionDialogState();
+  State<_ShareFeedbackDialog> createState() => _ShareFeedbackDialogState();
 }
 
-class _ShareSuggestionDialogState extends State<_ShareSuggestionDialog> {
+class _ShareFeedbackDialogState extends State<_ShareFeedbackDialog> {
   final _controller = TextEditingController();
+  FeedbackType _type = FeedbackType.improvement;
   String? _error;
   bool _busy = false;
 
@@ -229,7 +268,7 @@ class _ShareSuggestionDialogState extends State<_ShareSuggestionDialog> {
   }
 
   Future<void> _submit() async {
-    final message = Suggestion.validateText(_controller.text);
+    final message = FeedbackItem.validateText(_controller.text);
     if (message != null) {
       setState(() {
         _error = message;
@@ -240,7 +279,7 @@ class _ShareSuggestionDialogState extends State<_ShareSuggestionDialog> {
       _busy = true;
       _error = null;
     });
-    await widget.onSubmit(_controller.text.trim());
+    await widget.onSubmit(_type, _controller.text.trim());
     if (mounted) {
       Navigator.pop(context);
     }
@@ -249,16 +288,50 @@ class _ShareSuggestionDialogState extends State<_ShareSuggestionDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Share a suggestion'),
-      content: TextField(
-        controller: _controller,
-        maxLines: 5,
-        maxLength: 1000,
-        autofocus: true,
-        enabled: !_busy,
-        decoration: InputDecoration(
-          hintText: 'What should the group consider?',
-          errorText: _error,
+      title: const Text('Share feedback'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Type'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<FeedbackType>(
+                  value: _type,
+                  isExpanded: true,
+                  items: [
+                    for (final type in FeedbackType.values)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Text(type.label),
+                      ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              _type = value;
+                            });
+                          }
+                        },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              maxLines: 5,
+              maxLength: 1000,
+              autofocus: true,
+              enabled: !_busy,
+              decoration: InputDecoration(
+                hintText: 'What should the group consider?',
+                errorText: _error,
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
@@ -275,9 +348,9 @@ class _ShareSuggestionDialogState extends State<_ShareSuggestionDialog> {
   }
 }
 
-class _SuggestionCard extends StatefulWidget {
-  const _SuggestionCard({
-    required this.suggestion,
+class _FeedbackCard extends StatefulWidget {
+  const _FeedbackCard({
+    required this.item,
     required this.currentUserId,
     required this.isAdmin,
     required this.onToggleUpvote,
@@ -287,8 +360,8 @@ class _SuggestionCard extends StatefulWidget {
     this.onDelete,
   });
 
-  final Suggestion suggestion;
-  final List<SuggestionComment>? comments;
+  final FeedbackItem item;
+  final List<FeedbackComment>? comments;
   final String currentUserId;
   final bool isAdmin;
   final Future<void> Function() onToggleUpvote;
@@ -297,10 +370,10 @@ class _SuggestionCard extends StatefulWidget {
   final Future<void> Function()? onDelete;
 
   @override
-  State<_SuggestionCard> createState() => _SuggestionCardState();
+  State<_FeedbackCard> createState() => _FeedbackCardState();
 }
 
-class _SuggestionCardState extends State<_SuggestionCard> {
+class _FeedbackCardState extends State<_FeedbackCard> {
   final _commentController = TextEditingController();
   bool _busy = false;
 
@@ -319,7 +392,7 @@ class _SuggestionCardState extends State<_SuggestionCard> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update suggestion: $e')),
+          SnackBar(content: Text('Could not update feedback: $e')),
         );
       }
     } finally {
@@ -336,16 +409,16 @@ class _SuggestionCardState extends State<_SuggestionCard> {
     if (widget.comments != null) {
       return _card(widget.comments!);
     }
-    return StreamBuilder<List<SuggestionComment>>(
-      stream: SuggestionService.watchComments(widget.suggestion.id),
+    return StreamBuilder<List<FeedbackComment>>(
+      stream: FeedbackService.watchComments(widget.item.id),
       builder: (context, snapshot) {
         return _card(snapshot.data ?? const []);
       },
     );
   }
 
-  Widget _card(List<SuggestionComment> comments) {
-    final item = widget.suggestion;
+  Widget _card(List<FeedbackComment> comments) {
+    final item = widget.item;
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final voted = item.isUpvotedBy(widget.currentUserId);
@@ -370,11 +443,35 @@ class _SuggestionCardState extends State<_SuggestionCard> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        item.authorName,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            item.authorName,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryLight,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              item.type.label,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppTheme.primaryColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -399,7 +496,7 @@ class _SuggestionCardState extends State<_SuggestionCard> {
                   ),
                 if (widget.onDelete != null)
                   PopupMenuButton<String>(
-                    tooltip: 'Suggestion options',
+                    tooltip: 'Feedback options',
                     onSelected: (value) {
                       if (value == 'delete') {
                         _run(widget.onDelete!);
@@ -468,7 +565,7 @@ class _SuggestionCardState extends State<_SuggestionCard> {
                   onPressed: _busy
                       ? null
                       : () async {
-                          final message = Suggestion.validateText(
+                          final message = FeedbackItem.validateText(
                             _commentController.text,
                           );
                           if (message != null) {

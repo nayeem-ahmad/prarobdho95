@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:prarobdho95/models/suggestion.dart';
-import 'package:prarobdho95/screens/suggestions_screen.dart';
+import 'package:prarobdho95/models/feedback.dart';
+import 'package:prarobdho95/screens/feedback_screen.dart';
 import 'package:prarobdho95/theme/app_theme.dart';
 
-Suggestion _item({
+FeedbackItem _item({
   required String id,
   required String text,
   String authorUid = 'u1',
   String authorName = 'Nayeem',
   List<String> upvotedBy = const [],
-  SuggestionStatus status = SuggestionStatus.open,
+  FeedbackStatus status = FeedbackStatus.open,
+  FeedbackType type = FeedbackType.improvement,
   DateTime? createdAt,
 }) {
-  return Suggestion(
+  return FeedbackItem(
     id: id,
     authorUid: authorUid,
     authorName: authorName,
     text: text,
+    type: type,
     createdAt: createdAt ?? DateTime(2026, 12, 12, 9),
     upvotedBy: upvotedBy,
     status: status,
@@ -26,11 +28,11 @@ Suggestion _item({
 
 Future<void> _pump(
   WidgetTester tester, {
-  List<Suggestion> suggestions = const [],
-  Map<String, List<SuggestionComment>> comments = const {},
+  List<FeedbackItem> items = const [],
+  Map<String, List<FeedbackComment>> comments = const {},
   String currentUserId = 'u1',
   bool isAdmin = false,
-  Future<void> Function(String text)? onShare,
+  Future<void> Function(FeedbackType type, String text)? onShare,
   Future<void> Function(String id)? onToggleUpvote,
   Future<void> Function(String id)? onMarkDone,
   Future<void> Function(String id, String text)? onAddComment,
@@ -39,9 +41,9 @@ Future<void> _pump(
   return tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme,
-      home: SuggestionsScreen(
-        suggestions: suggestions,
-        commentsBySuggestionId: comments,
+      home: FeedbackScreen(
+        items: items,
+        commentsByFeedbackId: comments,
         currentUserId: currentUserId,
         isAdmin: isAdmin,
         onShare: onShare,
@@ -55,23 +57,24 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('empty list invites the member to share a suggestion', (tester) async {
+  testWidgets('empty list invites the member to share feedback', (tester) async {
     await _pump(tester);
 
-    expect(find.text('Suggestions'), findsOneWidget);
+    expect(find.text('Feedback'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.textContaining('No suggestions yet'), findsOneWidget);
+    expect(find.textContaining('No feedback yet'), findsOneWidget);
   });
 
-  testWidgets('members see suggestions and can upvote, without admin controls',
+  testWidgets('members see feedback type, can upvote, and have no admin controls',
       (tester) async {
     String? upvoted;
     await _pump(
       tester,
-      suggestions: [
+      items: [
         _item(
           id: 's1',
           text: 'Reunion in Dhaka this winter',
+          type: FeedbackType.featureRequest,
           upvotedBy: const ['u2'],
         ),
       ],
@@ -81,6 +84,7 @@ void main() {
     );
 
     expect(find.text('Reunion in Dhaka this winter'), findsOneWidget);
+    expect(find.text('New Feature Request'), findsOneWidget);
     expect(find.textContaining('Nayeem'), findsWidgets);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('Mark done'), findsNothing);
@@ -91,20 +95,22 @@ void main() {
     expect(upvoted, 's1');
   });
 
-  testWidgets('done suggestions stay visible with a Done mark', (tester) async {
+  testWidgets('done feedback stays visible with a Done mark', (tester) async {
     await _pump(
       tester,
-      suggestions: [
+      items: [
         _item(
           id: 's1',
           text: 'Blood-donor filter in Directory',
-          status: SuggestionStatus.done,
+          type: FeedbackType.bugFix,
+          status: FeedbackStatus.done,
           upvotedBy: const ['a', 'b'],
         ),
       ],
     );
 
     expect(find.text('Blood-donor filter in Directory'), findsOneWidget);
+    expect(find.text('Bug Fix Request'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
   });
 
@@ -117,14 +123,14 @@ void main() {
     await _pump(
       tester,
       isAdmin: true,
-      suggestions: [
+      items: [
         _item(id: 's1', text: 'Reunion in Dhaka this winter'),
       ],
       comments: {
         's1': [
-          SuggestionComment(
+          FeedbackComment(
             id: 'c1',
-            suggestionId: 's1',
+            feedbackId: 's1',
             authorUid: 'admin1',
             authorName: 'Tamanna',
             text: "We'll look at venues this month.",
@@ -156,11 +162,14 @@ void main() {
     expect(commentText, 'Booked a hall.');
   });
 
-  testWidgets('Share submits trimmed text and blocks empty input', (tester) async {
+  testWidgets('Share submits type and trimmed text and blocks empty input',
+      (tester) async {
+    FeedbackType? sharedType;
     String? shared;
     await _pump(
       tester,
-      onShare: (text) async {
+      onShare: (type, text) async {
+        sharedType = type;
         shared = text;
       },
     );
@@ -168,23 +177,33 @@ void main() {
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byType(DropdownButton<FeedbackType>));
+    await tester.pumpAndSettle();
+    expect(find.text('Bug Fix Request'), findsWidgets);
+    expect(find.text('Improvement Suggestion'), findsWidgets);
+    expect(find.text('New Feature Request'), findsWidgets);
+    expect(find.text('Other'), findsWidgets);
+    await tester.tap(find.text('Bug Fix Request').last);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Submit'));
     await tester.pump();
     expect(shared, isNull);
-    expect(find.text('Enter a suggestion'), findsOneWidget);
+    expect(find.text('Enter your feedback'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '  Add a blood-donor filter  ');
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
+    expect(sharedType, FeedbackType.bugFix);
     expect(shared, 'Add a blood-donor filter');
   });
 
-  testWidgets('author can delete an open suggestion', (tester) async {
+  testWidgets('author can delete open feedback', (tester) async {
     String? deleted;
     await _pump(
       tester,
       currentUserId: 'u1',
-      suggestions: [
+      items: [
         _item(id: 's1', text: 'My idea', authorUid: 'u1'),
       ],
       onDelete: (id) async {
@@ -192,7 +211,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.byTooltip('Suggestion options'));
+    await tester.tap(find.byTooltip('Feedback options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();

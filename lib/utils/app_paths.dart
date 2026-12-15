@@ -7,6 +7,7 @@ class AppPaths {
   static const updates = '/updates';
   static const admin = '/admin';
   static const notifications = '/notifications';
+  static const feedback = '/feedback';
   static const suggestions = '/suggestions';
   static const login = '/login';
   static const adminImport = '/admin-import';
@@ -52,8 +53,10 @@ class AppPaths {
       case directory:
       case updates:
       case notifications:
-      case suggestions:
+      case feedback:
         return path;
+      case suggestions:
+        return feedback;
       case admin:
       case adminImport:
       case updateRole:
@@ -69,9 +72,6 @@ class AppPaths {
   static bool showsNotifications(String path) =>
       normalize(path) == notifications;
 
-  static bool showsSuggestions(String path) =>
-      normalize(path) == suggestions;
-
   static bool isStandaloneTool(String path) {
     final normalized = normalize(path);
     return normalized == adminImport ||
@@ -81,9 +81,7 @@ class AppPaths {
 
   static bool keepsHomePath(String path) {
     final normalized = normalize(path);
-    return normalized == notifications ||
-        normalized == suggestions ||
-        isStandaloneTool(normalized);
+    return normalized == notifications || isStandaloneTool(normalized);
   }
 
   static HomeNavTab homeTabFor(String path) {
@@ -92,6 +90,9 @@ class AppPaths {
         return HomeNavTab.directory;
       case updates:
         return HomeNavTab.updates;
+      case feedback:
+      case suggestions:
+        return HomeNavTab.feedback;
       case admin:
         return HomeNavTab.admin;
       default:
@@ -107,6 +108,8 @@ class AppPaths {
         return directory;
       case HomeNavTab.updates:
         return updates;
+      case HomeNavTab.feedback:
+        return feedback;
       case HomeNavTab.admin:
         return admin;
       case HomeNavTab.post:

@@ -1,4 +1,4 @@
-enum HomeNavTab { home, directory, updates, post, admin }
+enum HomeNavTab { home, directory, updates, feedback, post, admin }
 
 /// Home tabs and posting access. Members see the Updates feed; only admins post.
 class HomeNav {
@@ -13,9 +13,15 @@ class HomeNav {
           HomeNavTab.home,
           HomeNavTab.directory,
           HomeNavTab.updates,
+          HomeNavTab.feedback,
           HomeNavTab.admin,
         ]
-      : const [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates];
+      : const [
+          HomeNavTab.home,
+          HomeNavTab.directory,
+          HomeNavTab.updates,
+          HomeNavTab.feedback,
+        ];
 
   List<HomeNavTab> get mobileTabs => hasAdminAccess
       ? const [
@@ -58,6 +64,8 @@ class HomeNav {
         return 'Directory';
       case HomeNavTab.updates:
         return 'Updates';
+      case HomeNavTab.feedback:
+        return 'Feedback';
       case HomeNavTab.post:
         return 'Post';
       case HomeNavTab.admin:
