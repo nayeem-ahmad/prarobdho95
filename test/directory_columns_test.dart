@@ -86,6 +86,89 @@ void main() {
     expect(await DirectoryColumnPrefs.load(), {'id', 'name', 'dept'});
   });
 
+  test('compareRows sorts text case-insensitively and keeps empty last', () {
+    final zebra = {'displayName': 'Zebra'};
+    final apple = {'displayName': 'apple'};
+    final empty = <String, dynamic>{};
+    expect(DirectoryColumns.compareRows(zebra, apple, 'name', true), greaterThan(0));
+    expect(DirectoryColumns.compareRows(zebra, apple, 'name', false), lessThan(0));
+    expect(DirectoryColumns.compareRows(empty, apple, 'name', true), greaterThan(0));
+    expect(DirectoryColumns.compareRows(empty, apple, 'name', false), greaterThan(0));
+  });
+
+  test('nextSort starts ascending on a new column and toggles the same column', () {
+    expect(
+      DirectoryColumns.nextSort('id', true, 'name'),
+      (columnId: 'name', ascending: true),
+    );
+    expect(
+      DirectoryColumns.nextSort('name', true, 'name'),
+      (columnId: 'name', ascending: false),
+    );
+  });
+
+  test('layoutWidths uses minWidth plus flex share until a width is stored', () {
+    final name = DirectoryColumns.all.firstWhere((c) => c.id == 'name');
+    final dept = DirectoryColumns.all.firstWhere((c) => c.id == 'dept');
+    const extra = 200.0;
+    final minTotal = name.minWidth +
+        dept.minWidth +
+        176 +
+        32;
+    final layout = DirectoryColumns.layoutWidths(
+      columns: [name, dept],
+      stored: const {},
+      viewportWidth: minTotal + extra,
+    );
+    final flexWeight = name.flex + dept.flex;
+    expect(
+      layout['name'],
+      closeTo(name.minWidth + extra * name.flex / flexWeight, 0.001),
+    );
+    expect(
+      layout['dept'],
+      closeTo(dept.minWidth + extra * dept.flex / flexWeight, 0.001),
+    );
+  });
+
+  test('layoutWidths keeps a stored width and clamps to minWidth', () {
+    final name = DirectoryColumns.all.firstWhere((c) => c.id == 'name');
+    final dept = DirectoryColumns.all.firstWhere((c) => c.id == 'dept');
+    final layout = DirectoryColumns.layoutWidths(
+      columns: [name, dept],
+      stored: {'name': 240, 'dept': 10},
+      viewportWidth: 200,
+    );
+    expect(layout['name'], 240);
+    expect(layout['dept'], dept.minWidth);
+  });
+
+  test('column widths and sort are remembered in local prefs', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await DirectoryColumnPrefs.loadWidths(), isEmpty);
+    expect(
+      await DirectoryColumnPrefs.loadSort(),
+      (columnId: 'id', ascending: true),
+    );
+
+    await DirectoryColumnPrefs.saveWidths({'name': 240, 'nope': 99});
+    expect(await DirectoryColumnPrefs.loadWidths(), {'name': 240});
+
+    await DirectoryColumnPrefs.saveSort('email', false);
+    expect(
+      await DirectoryColumnPrefs.loadSort(),
+      (columnId: 'email', ascending: false),
+    );
+
+    SharedPreferences.setMockInitialValues({
+      DirectoryColumnPrefs.sortColumnKey: 'nope',
+    });
+    expect(
+      await DirectoryColumnPrefs.loadSort(),
+      (columnId: 'id', ascending: true),
+    );
+  });
+
   test('call target uses mergedToUid when the directory row is a CSV member', () {
     expect(DirectoryColumns.callTargetId('csv_950101', {}), 'csv_950101');
     expect(

@@ -28,6 +28,9 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   final ScrollController _tableHScroll = ScrollController();
   String _searchQuery = '';
   Set<String> _visibleColumns = DirectoryColumns.defaultVisibleIds;
+  Map<String, double> _columnWidths = {};
+  String _sortColumnId = 'id';
+  bool _sortAscending = true;
   String? _selectedGroup; // null means "All"
   String? _selectedDepartment;
   String? _selectedHall;
@@ -54,14 +57,19 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   void initState() {
     super.initState();
     _checkAdminAccess();
-    _loadVisibleColumns();
+    _loadTablePrefs();
   }
 
-  Future<void> _loadVisibleColumns() async {
+  Future<void> _loadTablePrefs() async {
     final ids = await DirectoryColumnPrefs.load();
+    final widths = await DirectoryColumnPrefs.loadWidths();
+    final sort = await DirectoryColumnPrefs.loadSort();
     if (!mounted) return;
     setState(() {
       _visibleColumns = ids;
+      _columnWidths = widths;
+      _sortColumnId = sort.columnId;
+      _sortAscending = sort.ascending;
     });
   }
 
@@ -79,6 +87,29 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       _visibleColumns = next;
     });
     await DirectoryColumnPrefs.save(next);
+  }
+
+  Future<void> _onSort(String columnId) async {
+    final next = DirectoryColumns.nextSort(
+      _sortColumnId,
+      _sortAscending,
+      columnId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sortColumnId = next.columnId;
+      _sortAscending = next.ascending;
+    });
+    await DirectoryColumnPrefs.saveSort(next.columnId, next.ascending);
+  }
+
+  Future<void> _onColumnResize(String id, double width) async {
+    if (!mounted) return;
+    final next = {..._columnWidths, id: width};
+    setState(() {
+      _columnWidths = next;
+    });
+    await DirectoryColumnPrefs.saveWidths(next);
   }
 
   Future<void> _checkAdminAccess() async {
@@ -716,6 +747,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 selectedUserId: _selectedUserId,
                 horizontalController: _tableHScroll,
                 currentUserId: FirebaseService.currentUser?.uid,
+                sortColumnId: _sortColumnId,
+                sortAscending: _sortAscending,
+                columnWidths: _columnWidths,
+                onSort: _onSort,
+                onColumnResize: _onColumnResize,
                 onView: _selectUser,
                 onEdit: (userId, userData) =>
                     _selectUser(userId, userData, editMode: true),
@@ -1639,14 +1675,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     filtered.sort((a, b) {
       final dataA = a.data() as Map<String, dynamic>;
       final dataB = b.data() as Map<String, dynamic>;
-      final studentIdA = dataA['studentId']?.toString() ?? '';
-      final studentIdB = dataB['studentId']?.toString() ?? '';
-
-      if (studentIdA.isEmpty && studentIdB.isEmpty) return 0;
-      if (studentIdA.isEmpty) return 1;
-      if (studentIdB.isEmpty) return -1;
-
-      return studentIdA.compareTo(studentIdB);
+      return DirectoryColumns.compareRows(
+        dataA,
+        dataB,
+        _sortColumnId,
+        _sortAscending,
+      );
     });
 
     return filtered;

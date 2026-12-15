@@ -310,4 +310,122 @@ void main() {
     expect(find.text('950101'), findsOneWidget);
     expect(find.text('950202'), findsOneWidget);
   });
+
+  testWidgets('tapping a column header reports that column for sorting', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    String? sorted;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {'displayName': 'Nayeem Ahmad', 'department': 'CSE'},
+              ),
+            ],
+            visibleColumnIds: const {'name', 'dept'},
+            selectedUserId: null,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+            onSort: (id) => sorted = id,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Name'));
+    expect(sorted, 'name');
+  });
+
+  testWidgets('active sort column shows a downward arrow when descending', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {'displayName': 'Nayeem Ahmad'},
+              ),
+            ],
+            visibleColumnIds: const {'name', 'dept'},
+            selectedUserId: null,
+            horizontalController: controller,
+            sortColumnId: 'name',
+            sortAscending: false,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+  });
+
+  testWidgets('dragging a column resize handle reports a new width', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    var widths = <String, double>{};
+    double? width;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return DirectoryWebTable(
+                users: const [
+                  (
+                    id: 'u1',
+                    data: {'displayName': 'Nayeem Ahmad'},
+                  ),
+                ],
+                visibleColumnIds: const {'name'},
+                selectedUserId: null,
+                horizontalController: controller,
+                columnWidths: widths,
+                onView: (_, __) {},
+                onEdit: (_, __) {},
+                onVoiceCall: (_, __) {},
+                onVideoCall: (_, __) {},
+                onColumnResize: (id, next) {
+                  setState(() {
+                    widths = {...widths, id: next};
+                    if (id == 'name') width = next;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(
+      find.byKey(const Key('directory-resize-name')),
+      const Offset(40, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(width, isNotNull);
+    expect(
+      width! > DirectoryColumns.all.firstWhere((c) => c.id == 'name').minWidth,
+      isTrue,
+    );
+  });
 }

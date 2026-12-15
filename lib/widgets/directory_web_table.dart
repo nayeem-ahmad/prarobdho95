@@ -17,17 +17,27 @@ class DirectoryWebTable extends StatelessWidget {
     required this.onVoiceCall,
     required this.onVideoCall,
     this.currentUserId,
+    this.sortColumnId = 'id',
+    this.sortAscending = true,
+    this.columnWidths = const {},
+    this.onSort,
+    this.onColumnResize,
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
   final Set<String> visibleColumnIds;
   final String? selectedUserId;
   final String? currentUserId;
+  final String sortColumnId;
+  final bool sortAscending;
+  final Map<String, double> columnWidths;
   final ScrollController horizontalController;
   final void Function(String userId, Map<String, dynamic> data) onView;
   final void Function(String userId, Map<String, dynamic> data) onEdit;
   final void Function(String userId, Map<String, dynamic> data) onVoiceCall;
   final void Function(String userId, Map<String, dynamic> data) onVideoCall;
+  final ValueChanged<String>? onSort;
+  final void Function(String id, double width)? onColumnResize;
 
   static const double actionWidth = 176;
 
@@ -38,13 +48,19 @@ class DirectoryWebTable extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final minWidth = columns.fold<double>(
+        final layout = DirectoryColumns.layoutWidths(
+          columns: columns,
+          stored: columnWidths,
+          viewportWidth: constraints.maxWidth,
+          actionWidth: actionWidth,
+        );
+        final contentWidth = layout.values.fold<double>(
               0,
-              (total, column) => total + column.minWidth,
+              (total, width) => total + width,
             ) +
             actionWidth +
             32;
-        final tableWidth = math.max(constraints.maxWidth, minWidth);
+        final tableWidth = math.max(constraints.maxWidth, contentWidth);
 
         return Scrollbar(
           controller: horizontalController,
@@ -64,9 +80,70 @@ class DirectoryWebTable extends StatelessWidget {
                     child: Row(
                       children: [
                         for (final column in columns)
-                          Expanded(
-                            flex: column.flex,
-                            child: Text(column.label, style: headerStyle),
+                          SizedBox(
+                            key: Key('directory-col-${column.id}'),
+                            width: layout[column.id],
+                            child: Stack(
+                              children: [
+                                InkWell(
+                                  onTap: onSort == null
+                                      ? null
+                                      : () => onSort!(column.id),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          column.label,
+                                          style: headerStyle,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (sortColumnId == column.id) ...[
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          sortAscending
+                                              ? Icons.arrow_upward
+                                              : Icons.arrow_downward,
+                                          size: 14,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.resizeColumn,
+                                    child: GestureDetector(
+                                      key: Key('directory-resize-${column.id}'),
+                                      behavior: HitTestBehavior.translucent,
+                                      onHorizontalDragUpdate:
+                                          onColumnResize == null
+                                              ? null
+                                              : (details) {
+                                                  final current = math.max(
+                                                    column.minWidth,
+                                                    columnWidths[column.id] ??
+                                                        layout[column.id] ??
+                                                        column.minWidth,
+                                                  );
+                                                  onColumnResize!(
+                                                    column.id,
+                                                    math.max(
+                                                      column.minWidth,
+                                                      current + details.delta.dx,
+                                                    ),
+                                                  );
+                                                },
+                                      child: const SizedBox(width: 8),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         const SizedBox(
                           width: actionWidth,
@@ -94,8 +171,8 @@ class DirectoryWebTable extends StatelessWidget {
                           child: Row(
                             children: [
                               for (final column in columns)
-                                Expanded(
-                                  flex: column.flex,
+                                SizedBox(
+                                  width: layout[column.id],
                                   child: column.id == 'id'
                                       ? _DirectoryIdCell(data: user.data)
                                       : Text(
