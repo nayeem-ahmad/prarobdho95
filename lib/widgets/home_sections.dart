@@ -4,47 +4,76 @@ import '../models/home_content.dart';
 import '../theme/app_theme.dart';
 
 class HomeSectionsView extends StatelessWidget {
+  static const feedHeading = 'Latest from the batch';
+
   final List<HomeSection> sections;
   final String? greetingName;
+  final String? heading;
 
   const HomeSectionsView({
     super.key,
     required this.sections,
     this.greetingName,
+    this.heading,
   });
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> slivers(BuildContext context) {
     final greeting = greetingName?.trim();
     final visible = _visible(sections);
+    final headingText = heading?.trim();
 
-    return Container(
-      color: AppTheme.primaryLighter,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-            children: [
-              if (greeting != null && greeting.isNotEmpty) ...[
-                Text(
-                  'Welcome back, $greeting',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primaryColor,
-                      ),
-                ),
-                const SizedBox(height: 20),
-              ],
-              for (var i = 0; i < visible.length; i++) ...[
-                if (i > 0) const SizedBox(height: 16),
-                _sectionFor(visible[i]),
-              ],
-            ],
+    return [
+      SliverToBoxAdapter(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (greeting != null && greeting.isNotEmpty) ...[
+                    Text(
+                      'Welcome back, $greeting',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryColor,
+                          ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  for (var i = 0; i < visible.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 16),
+                    _sectionFor(visible[i]),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
+      if (headingText != null && headingText.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: Text(
+              headingText,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryColor,
+                  ),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppTheme.primaryLighter,
+      child: CustomScrollView(slivers: slivers(context)),
     );
   }
 

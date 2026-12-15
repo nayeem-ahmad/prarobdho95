@@ -1,6 +1,6 @@
 enum HomeNavTab { home, directory, updates, feedback, post, admin }
 
-/// Home tabs and posting access. Members see the Updates feed; only admins post.
+/// Home tabs and posting access. The post feed lives on Home; only admins post.
 class HomeNav {
   const HomeNav({required this.hasAdminAccess});
 
@@ -12,25 +12,22 @@ class HomeNav {
       ? const [
           HomeNavTab.home,
           HomeNavTab.directory,
-          HomeNavTab.updates,
           HomeNavTab.feedback,
           HomeNavTab.admin,
         ]
       : const [
           HomeNavTab.home,
           HomeNavTab.directory,
-          HomeNavTab.updates,
           HomeNavTab.feedback,
         ];
 
   List<HomeNavTab> get mobileTabs => hasAdminAccess
       ? const [
           HomeNavTab.home,
-          HomeNavTab.updates,
           HomeNavTab.post,
           HomeNavTab.directory,
         ]
-      : const [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates];
+      : const [HomeNavTab.home, HomeNavTab.directory];
 
   HomeNavTab webTabAt(int index) => _tabAt(webTabs, index);
 
@@ -51,7 +48,7 @@ class HomeNav {
   String mobileTitle(int index) => titleFor(mobileTabAt(index));
 
   bool showCreatePostOnWeb(int selectedIndex) =>
-      canPost && webTabAt(selectedIndex) == HomeNavTab.updates;
+      canPost && webTabAt(selectedIndex) == HomeNavTab.home;
 
   bool isMobilePostTab(int index) =>
       canPost && mobileTabAt(index) == HomeNavTab.post;

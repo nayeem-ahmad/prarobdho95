@@ -32,9 +32,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Web: Home, Directory, Updates, (Admin if groupAdmin+)
-  // Mobile admin: Home, Updates, Post, Directory
-  // Mobile member: Home, Directory, Updates
+  // Web: Home, Directory, Feedback, (Admin if groupAdmin+)
+  // Mobile admin: Home, Post, Directory
+  // Mobile member: Home, Directory
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _isLoading = true;
@@ -143,11 +143,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _screenFor(HomeNavTab tab) {
     switch (tab) {
       case HomeNavTab.home:
-        return const CommunityHomeScreen();
+      case HomeNavTab.updates:
+        return CommunityHomeScreen(updatesKey: _updatesKey);
       case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
-      case HomeNavTab.updates:
-        return UpdatesScreen(key: _updatesKey);
       case HomeNavTab.feedback:
         return FeedbackScreen(
           embedded: ResponsiveUtils.useWebLayout(context),
@@ -266,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ).then((success) {
         if (success == true) {
-          _go(AppPaths.updates);
+          _go(AppPaths.home);
           _updatesKey.currentState?.reload();
         }
       });
@@ -291,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ).then((success) {
       if (success == true) {
-        _go(AppPaths.updates);
+        _go(AppPaths.home);
         _updatesKey.currentState?.reload();
       }
     });

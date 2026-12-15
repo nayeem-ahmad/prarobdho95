@@ -10,10 +10,10 @@ void main() {
     expect(AppPaths.normalize(''), AppPaths.home);
   });
 
-  test('signed-in members can open Updates, Notifications, and Feedback', () {
+  test('signed-in members can open Notifications and Feedback', () {
     expect(
       AppPaths.resolveSignedIn('/updates', hasAdminAccess: false),
-      AppPaths.updates,
+      AppPaths.home,
     );
     expect(
       AppPaths.resolveSignedIn('/notifications', hasAdminAccess: false),
@@ -61,22 +61,22 @@ void main() {
   test('home tab paths round-trip on web', () {
     expect(AppPaths.homeTabFor('/'), HomeNavTab.home);
     expect(AppPaths.homeTabFor('/directory'), HomeNavTab.directory);
-    expect(AppPaths.homeTabFor('/updates'), HomeNavTab.updates);
+    expect(AppPaths.homeTabFor('/updates'), HomeNavTab.home);
     expect(AppPaths.homeTabFor('/admin'), HomeNavTab.admin);
     expect(AppPaths.pathForHomeTab(HomeNavTab.home), AppPaths.home);
     expect(AppPaths.pathForHomeTab(HomeNavTab.directory), AppPaths.directory);
-    expect(AppPaths.pathForHomeTab(HomeNavTab.updates), AppPaths.updates);
+    expect(AppPaths.pathForHomeTab(HomeNavTab.updates), AppPaths.home);
     expect(AppPaths.pathForHomeTab(HomeNavTab.admin), AppPaths.admin);
   });
 
-  test('web index for Updates is 2 for members and admins', () {
+  test('old Updates URL is Home for members and admins', () {
     expect(
       const HomeNav(hasAdminAccess: false).webIndexOf(HomeNavTab.updates),
-      2,
+      0,
     );
     expect(
       const HomeNav(hasAdminAccess: true).webIndexOf(HomeNavTab.updates),
-      2,
+      0,
     );
   });
 }

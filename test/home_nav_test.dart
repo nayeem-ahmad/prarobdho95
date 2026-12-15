@@ -5,22 +5,21 @@ void main() {
   group('member', () {
     const nav = HomeNav(hasAdminAccess: false);
 
-    test('web tabs are Home, Directory, Updates, Feedback', () {
+    test('web tabs are Home, Directory, Feedback', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
-          HomeNavTab.updates,
           HomeNavTab.feedback,
         ],
       );
     });
 
-    test('mobile tabs are Home, Directory, Updates', () {
+    test('mobile tabs are Home, Directory', () {
       expect(
         nav.mobileTabs,
-        [HomeNavTab.home, HomeNavTab.directory, HomeNavTab.updates],
+        [HomeNavTab.home, HomeNavTab.directory],
       );
     });
 
@@ -30,57 +29,62 @@ void main() {
       expect(nav.mobileTabs, isNot(contains(HomeNavTab.post)));
     });
 
-    test('does not show Create Post on the Updates tab', () {
-      expect(nav.showCreatePostOnWeb(2), isFalse);
+    test('does not show Create Post on Home', () {
+      expect(nav.showCreatePostOnWeb(0), isFalse);
     });
 
-    test('web index 1 is Directory, 2 is Updates, and 3 is Feedback', () {
+    test('web index 1 is Directory and 2 is Feedback', () {
       expect(nav.webTabAt(0), HomeNavTab.home);
       expect(nav.webTitle(0), 'Home');
       expect(nav.webTabAt(1), HomeNavTab.directory);
-      expect(nav.webTabAt(2), HomeNavTab.updates);
-      expect(nav.webTitle(2), 'Updates');
-      expect(nav.webTabAt(3), HomeNavTab.feedback);
-      expect(nav.webTitle(3), 'Feedback');
+      expect(nav.webTabAt(2), HomeNavTab.feedback);
+      expect(nav.webTitle(2), 'Feedback');
+    });
+
+    test('Updates is not a tab and indexes as Home', () {
+      expect(nav.webTabs, isNot(contains(HomeNavTab.updates)));
+      expect(nav.mobileTabs, isNot(contains(HomeNavTab.updates)));
+      expect(nav.webIndexOf(HomeNavTab.updates), 0);
+      expect(nav.mobileIndexOf(HomeNavTab.updates), 0);
     });
   });
 
   group('admin', () {
     const nav = HomeNav(hasAdminAccess: true);
 
-    test('web tabs keep Home, Directory, Updates, Feedback, Admin', () {
+    test('web tabs keep Home, Directory, Feedback, Admin', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
-          HomeNavTab.updates,
           HomeNavTab.feedback,
           HomeNavTab.admin,
         ],
       );
     });
 
-    test('mobile tabs keep Home, Updates, Post, Directory', () {
+    test('mobile tabs keep Home, Post, Directory', () {
       expect(
         nav.mobileTabs,
         [
           HomeNavTab.home,
-          HomeNavTab.updates,
           HomeNavTab.post,
           HomeNavTab.directory,
         ],
       );
     });
 
-    test('can post from the Updates tab on web', () {
+    test('can post from the Home tab on web', () {
       expect(nav.canPost, isTrue);
-      expect(nav.showCreatePostOnWeb(2), isTrue);
-      expect(nav.showCreatePostOnWeb(0), isFalse);
+      expect(nav.showCreatePostOnWeb(0), isTrue);
+      expect(nav.showCreatePostOnWeb(1), isFalse);
+      expect(nav.showCreatePostOnWeb(2), isFalse);
+      expect(nav.showCreatePostOnWeb(3), isFalse);
     });
 
-    test('mobile index 2 is the Post action', () {
-      expect(nav.isMobilePostTab(2), isTrue);
+    test('mobile index 1 is the Post action', () {
+      expect(nav.isMobilePostTab(1), isTrue);
       expect(nav.isMobilePostTab(0), isFalse);
     });
   });

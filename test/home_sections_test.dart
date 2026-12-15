@@ -112,4 +112,27 @@ void main() {
       matchesGoldenFile('goldens/home_sections.png'),
     );
   });
+
+  testWidgets('shows feed heading when provided', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeSectionsView(
+            greetingName: 'Nayeem',
+            heading: HomeSectionsView.feedHeading,
+            sections: [
+              HomeSection.typed(
+                id: 'w',
+                type: HomeSectionType.welcome,
+                headline: 'Prarobdho 95',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(HomeSectionsView.feedHeading), findsOneWidget);
+    expect(find.text('Latest from the batch'), findsOneWidget);
+  });
 }

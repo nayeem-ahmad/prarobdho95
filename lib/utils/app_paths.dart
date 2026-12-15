@@ -51,10 +51,11 @@ class AppPaths {
     switch (path) {
       case home:
       case directory:
-      case updates:
       case notifications:
       case feedback:
         return path;
+      case updates:
+        return home;
       case suggestions:
         return feedback;
       case admin:
@@ -89,7 +90,7 @@ class AppPaths {
       case directory:
         return HomeNavTab.directory;
       case updates:
-        return HomeNavTab.updates;
+        return HomeNavTab.home;
       case feedback:
       case suggestions:
         return HomeNavTab.feedback;
@@ -107,7 +108,7 @@ class AppPaths {
       case HomeNavTab.directory:
         return directory;
       case HomeNavTab.updates:
-        return updates;
+        return home;
       case HomeNavTab.feedback:
         return feedback;
       case HomeNavTab.admin:

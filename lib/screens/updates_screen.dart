@@ -11,7 +11,12 @@ import 'edit_post_screen.dart';
 import 'user_detail_screen.dart';
 
 class UpdatesScreen extends StatefulWidget {
-  const UpdatesScreen({super.key});
+  final List<Widget> leadingSlivers;
+
+  const UpdatesScreen({
+    super.key,
+    this.leadingSlivers = const [],
+  });
 
   @override
   State<UpdatesScreen> createState() => UpdatesScreenState();
@@ -150,51 +155,8 @@ class UpdatesScreenState extends State<UpdatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isInitialLoad) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    if (_posts.isEmpty && _scheduledPosts.isEmpty) {
-      return Scaffold(
-        body: RefreshIndicator(
-          onRefresh: _refreshPosts,
-          child: ListView(
-            children: [
-              SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-              Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.article_outlined, size: 80, color: Colors.grey[400]),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No updates yet',
-                      style: TextStyle(
-                        fontSize: 20,
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Be the first to share an update!',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[500],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
+      backgroundColor: AppTheme.primaryLighter,
       body: RefreshIndicator(
         onRefresh: _refreshPosts,
         child: _buildPostsView(context),
@@ -207,27 +169,64 @@ class UpdatesScreenState extends State<UpdatesScreen> {
     final isDesktop = kIsWeb && screenWidth >= 900;
     final crossAxisCount =
         screenWidth >= 1200 ? 3 : (screenWidth >= 900 ? 2 : 1);
+    final isEmpty = !_isInitialLoad &&
+        _posts.isEmpty &&
+        _scheduledPosts.isEmpty;
 
     return CustomScrollView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        if (_scheduledPosts.isNotEmpty)
-          SliverToBoxAdapter(child: _buildScheduledSection()),
-        if (isDesktop)
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 0.75,
+        ...widget.leadingSlivers,
+        if (_isInitialLoad)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          )
+        else if (isEmpty)
+          SliverToBoxAdapter(child: _buildEmptyFeed())
+        else ...[
+          if (_scheduledPosts.isNotEmpty)
+            SliverToBoxAdapter(child: _buildScheduledSection()),
+          if (isDesktop)
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 0.75,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final post = _posts[index];
+                    return DesktopPostCard(
+                      post: post,
+                      currentUserUid: _currentUser?.uid ?? '',
+                      isAdmin: _isAdmin,
+                      onLike: () => _handleLike(post),
+                      onComment: () => _handleComment(post),
+                      onEdit: () => _handleEdit(post),
+                      onDelete: () => _handleDelete(post),
+                      onVotePoll: (optionId) => _handleVotePoll(post, optionId),
+                      onAddPollOption: (text) =>
+                          _handleAddPollOption(post, text),
+                      onClosePoll: () => _handleClosePoll(post),
+                    );
+                  },
+                  childCount: _posts.length,
+                ),
               ),
+            )
+          else
+            SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
                   final post = _posts[index];
-                  return _DesktopPostCard(
+                  return _PostCard(
                     post: post,
                     currentUserUid: _currentUser?.uid ?? '',
                     isAdmin: _isAdmin,
@@ -243,36 +242,43 @@ class UpdatesScreenState extends State<UpdatesScreen> {
                 childCount: _posts.length,
               ),
             ),
-          )
-        else
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final post = _posts[index];
-                return _PostCard(
-                  post: post,
-                  currentUserUid: _currentUser?.uid ?? '',
-                  isAdmin: _isAdmin,
-                  onLike: () => _handleLike(post),
-                  onComment: () => _handleComment(post),
-                  onEdit: () => _handleEdit(post),
-                  onDelete: () => _handleDelete(post),
-                  onVotePoll: (optionId) => _handleVotePoll(post, optionId),
-                  onAddPollOption: (text) => _handleAddPollOption(post, text),
-                  onClosePoll: () => _handleClosePoll(post),
-                );
-              },
-              childCount: _posts.length,
+          if (_hasMore)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Center(child: CircularProgressIndicator()),
+              ),
             ),
-          ),
-        if (_hasMore)
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildEmptyFeed() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
+      child: Column(
+        children: [
+          Icon(Icons.article_outlined, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(
+            'No updates yet',
+            style: TextStyle(
+              fontSize: 20,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Be the first to share an update!',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[500],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -863,7 +869,7 @@ class _PostCardState extends State<_PostCard> {
 }
 
 /// Desktop-optimized post card for grid layout
-class _DesktopPostCard extends StatefulWidget {
+class DesktopPostCard extends StatefulWidget {
   final Post post;
   final String currentUserUid;
   final bool isAdmin;
@@ -875,7 +881,8 @@ class _DesktopPostCard extends StatefulWidget {
   final ValueChanged<String> onAddPollOption;
   final VoidCallback onClosePoll;
 
-  const _DesktopPostCard({
+  const DesktopPostCard({
+    super.key,
     required this.post,
     required this.currentUserUid,
     required this.isAdmin,
@@ -889,14 +896,16 @@ class _DesktopPostCard extends StatefulWidget {
   });
 
   @override
-  State<_DesktopPostCard> createState() => _DesktopPostCardState();
+  State<DesktopPostCard> createState() => _DesktopPostCardState();
 }
 
-class _DesktopPostCardState extends State<_DesktopPostCard> {
+class _DesktopPostCardState extends State<DesktopPostCard> {
   @override
   Widget build(BuildContext context) {
     final isLiked = widget.post.isLikedBy(widget.currentUserUid);
     final isOwnPost = widget.post.authorUid == widget.currentUserUid;
+    final hasImage = widget.post.imageUrl != null;
+    final hasPoll = widget.post.poll != null;
 
     return Card(
       elevation: 2,
@@ -909,8 +918,7 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Post image (if exists) - as banner at top
-            if (widget.post.imageUrl != null)
+            if (hasImage)
               Expanded(
                 flex: 3,
                 child: Image.network(
@@ -926,22 +934,14 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
                     );
                   },
                 ),
-              )
-            else
-              const Expanded(
-                flex: 2,
-                child: SizedBox(),
               ),
-
-            // Content area
             Expanded(
-              flex: 2,
+              flex: hasImage ? 2 : 1,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header: Author info
                     Row(
                       children: [
                         CircleAvatar(
@@ -990,45 +990,57 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 8),
-
-                    // Post text (truncated)
-                    Expanded(
-                      child: Text(
+                    if (widget.post.text.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
                         widget.post.text,
                         style: const TextStyle(fontSize: 13),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    if (widget.post.poll != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          'Poll · ${widget.post.poll!.voterCount} ${widget.post.poll!.voterCount == 1 ? 'vote' : 'votes'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.primaryColor,
+                    ],
+                    if (hasPoll) ...[
+                      const SizedBox(height: 8),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: GestureDetector(
+                            onTap: () {},
+                            child: PostPollCard(
+                              poll: widget.post.poll!,
+                              currentUserUid: widget.currentUserUid,
+                              canManage: isOwnPost || widget.isAdmin,
+                              onVote: widget.onVotePoll,
+                              onAddOption: widget.onAddPollOption,
+                              onClose: (isOwnPost || widget.isAdmin)
+                                  ? widget.onClosePoll
+                                  : null,
+                              resolveNames: PostService.displayNamesFor,
+                            ),
                           ),
                         ),
                       ),
-
-                    // Actions: Like and Comment
+                    ] else
+                      const Spacer(),
                     Row(
                       children: [
                         InkWell(
                           onTap: widget.onLike,
                           borderRadius: BorderRadius.circular(16),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  isLiked ? Icons.favorite : Icons.favorite_border,
-                                  color: isLiked ? Colors.red : Colors.grey[600],
+                                  isLiked
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  color: isLiked
+                                      ? Colors.red
+                                      : Colors.grey[600],
                                   size: 18,
                                 ),
                                 if (widget.post.likesCount > 0) ...[
@@ -1050,7 +1062,10 @@ class _DesktopPostCardState extends State<_DesktopPostCard> {
                           onTap: widget.onComment,
                           borderRadius: BorderRadius.circular(16),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
