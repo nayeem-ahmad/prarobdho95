@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../models/app_settings.dart';
 import '../models/home_content.dart';
+import '../services/app_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/home_content_service.dart';
 import '../theme/app_theme.dart';
@@ -47,29 +49,36 @@ class CommunityHomeScreen extends StatelessWidget {
         );
 
         if (isDesktop) {
-          return HomeTwoPane(
-            feed: UpdatesScreen(
-              key: updatesKey,
-              leadingSlivers: [
-                if (canPost && onCreatePost != null)
-                  SliverToBoxAdapter(
-                    child: HomeComposerBar(onTap: onCreatePost!),
+          return StreamBuilder<AppSettings>(
+            stream: AppSettingsService.watch(),
+            builder: (context, settingsSnap) {
+              final settings = settingsSnap.data ?? AppSettings.defaults;
+              return HomeTwoPane(
+                sideWidth: settings.sideColumnWidth,
+                feed: UpdatesScreen(
+                  key: updatesKey,
+                  leadingSlivers: [
+                    if (canPost && onCreatePost != null)
+                      SliverToBoxAdapter(
+                        child: HomeComposerBar(onTap: onCreatePost!),
+                      ),
+                  ],
+                ),
+                side: ColoredBox(
+                  color: AppTheme.primaryLighter,
+                  child: CustomScrollView(
+                    slivers: [
+                      ...header.slivers(context),
+                      SliverToBoxAdapter(
+                        child: _HomeClassmatesSide(
+                          onSeeAll: onSeeAllDirectory,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            side: ColoredBox(
-              color: AppTheme.primaryLighter,
-              child: CustomScrollView(
-                slivers: [
-                  ...header.slivers(context),
-                  SliverToBoxAdapter(
-                    child: _HomeClassmatesSide(
-                      onSeeAll: onSeeAllDirectory,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           );
         }
 

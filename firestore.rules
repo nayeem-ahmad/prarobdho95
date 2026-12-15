@@ -49,6 +49,21 @@ service cloud.firestore {
       return isAuthenticated() && getUserRole() in ['groupAdmin', 'admin', 'superadmin', 'superAdmin'];
     }
 
+    function settingsPath() {
+      return /databases/$(database)/documents/siteContent/settings;
+    }
+
+    function membersCanPost() {
+      return exists(settingsPath())
+             && get(settingsPath()).data.membersCanPost == true;
+    }
+
+    function callingEnabled() {
+      return !exists(settingsPath())
+             || !('callingEnabled' in get(settingsPath()).data)
+             || get(settingsPath()).data.callingEnabled != false;
+    }
+
     function sameOptionalField(field) {
       return (!((field) in resource.data) && !((field) in request.resource.data))
              || ((field) in resource.data
@@ -158,9 +173,9 @@ service cloud.firestore {
       // Members read live posts; admins can also read scheduled (future) posts
       allow read: if isApproved() && (isLivePost() || isAdmin());
       
-      // Group admins and above can create their own posts.
-      // Only admins may create a post dated in the future.
-      allow create: if isGroupAdmin() &&
+      // Group admins always create their own posts. Approved members may when
+      // siteContent/settings.membersCanPost is true. Only admins may schedule.
+      allow create: if (isGroupAdmin() || (isApproved() && membersCanPost())) &&
                      request.auth.uid == request.resource.data.authorUid &&
                      (willBeLive() || isAdmin());
       
@@ -312,6 +327,7 @@ service cloud.firestore {
     // 1:1 voice/video calls (Meet71 LiveKit + this app's ringing)
     match /calls/{callId} {
       allow create: if isApproved()
+                    && callingEnabled()
                     && request.auth.uid == request.resource.data.callerId
                     && request.resource.data.calleeId is string
                     && request.resource.data.callerId != request.resource.data.calleeId

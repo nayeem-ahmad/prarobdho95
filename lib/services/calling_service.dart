@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../app_navigator.dart';
 import '../models/call.dart';
 import '../screens/call_screen.dart';
+import 'app_settings_service.dart';
 import 'firebase_service.dart';
 
 class CallingService {
@@ -120,6 +121,13 @@ class CallingService {
     }
     if (user.uid == targetUserId) {
       _toast(context, 'You cannot call yourself.');
+      return;
+    }
+    final settings = await AppSettingsService.load();
+    if (!settings.callingEnabled) {
+      if (context.mounted) {
+        _toast(context, 'Calling is turned off.');
+      }
       return;
     }
     if (isInCall) {

@@ -166,6 +166,57 @@ test('signed-in member cannot create a post', async () => {
   );
 });
 
+test('member can create a post when membersCanPost is true', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      membersCanPost: true,
+    });
+  });
+  await assertSucceeds(
+    memberDb().collection('posts').add(samplePost('member1')),
+  );
+});
+
+test('group admin can create a post when membersCanPost is false', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      membersCanPost: false,
+    });
+  });
+  await assertSucceeds(
+    groupAdminDb().collection('posts').add(samplePost('groupAdmin1')),
+  );
+});
+
+function sampleCall(callerId, calleeId) {
+  return {
+    callerId,
+    calleeId,
+    status: 'ringing',
+    mode: 'voice',
+  };
+}
+
+test('member can create a call when settings doc is missing', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+  });
+  await assertSucceeds(
+    memberDb().collection('calls').add(sampleCall('member1', 'member2')),
+  );
+});
+
+test('member cannot create a call when callingEnabled is false', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      callingEnabled: false,
+    });
+  });
+  await assertFails(
+    memberDb().collection('calls').add(sampleCall('member1', 'member2')),
+  );
+});
+
 test('admin can create their own post', async () => {
   await assertSucceeds(adminDb().collection('posts').add(samplePost('admin1')));
 });

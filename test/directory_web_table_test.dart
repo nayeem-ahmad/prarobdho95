@@ -60,6 +60,39 @@ void main() {
     expect(find.text('Canada'), findsOneWidget);
     expect(find.text('Toronto'), findsOneWidget);
     expect(find.text('Dhaka'), findsOneWidget);
+    expect(find.byTooltip('Voice Call'), findsOneWidget);
+  });
+
+  testWidgets('hides call actions when calling is disabled', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {'displayName': 'Ada'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            horizontalController: controller,
+            callingEnabled: false,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Voice Call'), findsNothing);
+    expect(find.byTooltip('Video Call'), findsNothing);
+    expect(find.byTooltip('View details'), findsOneWidget);
   });
 
   testWidgets('hidden columns are omitted from the table', (tester) async {

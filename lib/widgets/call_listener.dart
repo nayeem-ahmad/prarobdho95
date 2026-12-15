@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_navigator.dart';
 import '../models/call.dart';
 import '../screens/incoming_call_screen.dart';
+import '../services/app_settings_service.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 
@@ -19,12 +20,17 @@ class CallListener extends StatefulWidget {
 
 class _CallListenerState extends State<CallListener> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+  StreamSubscription? _settingsSub;
   String? _shownCallId;
+  bool _callingEnabled = true;
 
   @override
   void initState() {
     super.initState();
     CallingService.syncPushToken();
+    _settingsSub = AppSettingsService.watch().listen((settings) {
+      _callingEnabled = settings.callingEnabled;
+    });
     final uid = FirebaseService.currentUser?.uid;
     if (uid == null) return;
     _sub = CallingService.incomingFor(uid).listen(
@@ -37,6 +43,10 @@ class _CallListenerState extends State<CallListener> {
     if (snap.docs.isEmpty) return;
     final doc = snap.docs.first;
     if (_shownCallId == doc.id) return;
+    if (!_callingEnabled) {
+      CallingService.setStatus(doc.id, CallStatus.missed);
+      return;
+    }
     if (CallingService.isInCall) {
       CallingService.setStatus(doc.id, CallStatus.busy);
       return;
@@ -54,6 +64,7 @@ class _CallListenerState extends State<CallListener> {
   @override
   void dispose() {
     _sub?.cancel();
+    _settingsSub?.cancel();
     super.dispose();
   }
 

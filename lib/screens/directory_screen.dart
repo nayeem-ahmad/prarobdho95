@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/app_settings.dart';
+import '../services/app_settings_service.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
@@ -734,31 +736,38 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           children: [
             _buildCountBadge(filteredUsers.length),
             Expanded(
-              child: DirectoryWebTable(
-                users: filteredUsers
-                    .map(
-                      (doc) => (
-                        id: doc.id,
-                        data: doc.data() as Map<String, dynamic>,
-                      ),
-                    )
-                    .toList(),
-                visibleColumnIds: _visibleColumns,
-                selectedUserId: _selectedUserId,
-                horizontalController: _tableHScroll,
-                currentUserId: FirebaseService.currentUser?.uid,
-                sortColumnId: _sortColumnId,
-                sortAscending: _sortAscending,
-                columnWidths: _columnWidths,
-                onSort: _onSort,
-                onColumnResize: _onColumnResize,
-                onView: _selectUser,
-                onEdit: (userId, userData) =>
-                    _selectUser(userId, userData, editMode: true),
-                onVoiceCall: (userId, userData) =>
-                    _startDirectoryCall(userId, userData, isVideo: false),
-                onVideoCall: (userId, userData) =>
-                    _startDirectoryCall(userId, userData, isVideo: true),
+              child: StreamBuilder<AppSettings>(
+                stream: AppSettingsService.watch(),
+                builder: (context, settingsSnap) {
+                  return DirectoryWebTable(
+                    users: filteredUsers
+                        .map(
+                          (doc) => (
+                            id: doc.id,
+                            data: doc.data() as Map<String, dynamic>,
+                          ),
+                        )
+                        .toList(),
+                    visibleColumnIds: _visibleColumns,
+                    selectedUserId: _selectedUserId,
+                    horizontalController: _tableHScroll,
+                    currentUserId: FirebaseService.currentUser?.uid,
+                    sortColumnId: _sortColumnId,
+                    sortAscending: _sortAscending,
+                    columnWidths: _columnWidths,
+                    callingEnabled:
+                        settingsSnap.data?.callingEnabled ?? true,
+                    onSort: _onSort,
+                    onColumnResize: _onColumnResize,
+                    onView: _selectUser,
+                    onEdit: (userId, userData) =>
+                        _selectUser(userId, userData, editMode: true),
+                    onVoiceCall: (userId, userData) =>
+                        _startDirectoryCall(userId, userData, isVideo: false),
+                    onVideoCall: (userId, userData) =>
+                        _startDirectoryCall(userId, userData, isVideo: true),
+                  );
+                },
               ),
             ),
           ],

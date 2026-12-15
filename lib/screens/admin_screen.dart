@@ -6,6 +6,7 @@ import '../models/user_role.dart';
 import 'manage_members_screen.dart';
 import 'manage_notices_screen.dart';
 import 'manage_galleries_screen.dart';
+import 'app_settings_screen.dart';
 import 'edit_home_screen.dart';
 import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
@@ -301,6 +302,21 @@ class _AdminScreenState extends State<AdminScreen> {
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => const EditHomeScreen(),
+                                  ),
+                                );
+                              },
+                              width: buttonWidth,
+                            ),
+                            _buildSquareButton(
+                              icon: Icons.settings,
+                              label: 'Settings',
+                              color: colorScheme.primary,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const AppSettingsScreen(),
                                   ),
                                 );
                               },

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import '../models/app_settings.dart';
+import '../services/app_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/post_service.dart';
 import '../services/calling_service.dart';
@@ -563,7 +565,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                           ),
                         ),
                       if (!_isCurrentUser())
-                        Padding(
+                        StreamBuilder<AppSettings>(
+                          stream: AppSettingsService.watch(),
+                          builder: (context, settingsSnap) {
+                            if (settingsSnap.data?.callingEnabled == false) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
                           padding: const EdgeInsets.only(top: 16),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -613,6 +621,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                               ),
                             ],
                           ),
+                        );
+                          },
                         ),
                     ],
                   ),

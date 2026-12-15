@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../services/app_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../services/notification_service.dart';
@@ -37,13 +40,18 @@ class _HomeScreenState extends State<HomeScreen> {
   // Mobile member: Home, Directory
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
+  bool _membersCanPost = false;
   bool _isLoading = true;
+  StreamSubscription? _settingsSub;
   final GlobalKey<DirectoryScreenState> _directoryKey =
       GlobalKey<DirectoryScreenState>();
   final GlobalKey<UpdatesScreenState> _updatesKey =
       GlobalKey<UpdatesScreenState>();
 
-  HomeNav get _nav => HomeNav(hasAdminAccess: _hasAdminAccess);
+  HomeNav get _nav => HomeNav(
+        hasAdminAccess: _hasAdminAccess,
+        membersCanPost: _membersCanPost,
+      );
 
   bool get _pathDriven => widget.onPathChanged != null;
 
@@ -100,6 +108,16 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _checkAdminAccess();
+    _settingsSub = AppSettingsService.watch().listen((settings) {
+      if (!mounted) return;
+      setState(() => _membersCanPost = settings.membersCanPost);
+    });
+  }
+
+  @override
+  void dispose() {
+    _settingsSub?.cancel();
+    super.dispose();
   }
 
   @override

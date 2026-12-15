@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../models/app_settings.dart';
 import '../models/post.dart';
+import '../services/app_settings_service.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
@@ -166,9 +168,22 @@ class UpdatesScreenState extends State<UpdatesScreen> {
   }
 
   Widget _buildPostsView(BuildContext context) {
+    return StreamBuilder<AppSettings>(
+      stream: AppSettingsService.watch(),
+      builder: (context, snapshot) {
+        return _buildPostsScroll(
+          context,
+          snapshot.data ?? AppSettings.defaults,
+        );
+      },
+    );
+  }
+
+  Widget _buildPostsScroll(BuildContext context, AppSettings settings) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = kIsWeb && screenWidth >= 900;
-    final crossAxisCount = HomeFeedLayout.feedColumnsForWindow(screenWidth);
+    final crossAxisCount =
+        HomeFeedLayout.feedColumnsForWindow(screenWidth, settings: settings);
     final isEmpty = !_isInitialLoad &&
         _posts.isEmpty &&
         _scheduledPosts.isEmpty;

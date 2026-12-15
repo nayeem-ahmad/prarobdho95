@@ -22,6 +22,7 @@ class DirectoryWebTable extends StatelessWidget {
     this.columnWidths = const {},
     this.onSort,
     this.onColumnResize,
+    this.callingEnabled = true,
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
@@ -38,6 +39,7 @@ class DirectoryWebTable extends StatelessWidget {
   final void Function(String userId, Map<String, dynamic> data) onVideoCall;
   final ValueChanged<String>? onSort;
   final void Function(String id, double width)? onColumnResize;
+  final bool callingEnabled;
 
   static const double actionWidth = 176;
 
@@ -193,11 +195,12 @@ class DirectoryWebTable extends StatelessWidget {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    if (!DirectoryColumns.isSelf(
-                                      user.id,
-                                      user.data,
-                                      currentUserId,
-                                    )) ...[
+                                    if (callingEnabled &&
+                                        !DirectoryColumns.isSelf(
+                                          user.id,
+                                          user.data,
+                                          currentUserId,
+                                        )) ...[
                                       _DirectoryActionButton(
                                         icon: Icons.call,
                                         color: const Color(0xFF15803D),

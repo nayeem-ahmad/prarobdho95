@@ -88,4 +88,16 @@ void main() {
       expect(nav.isMobilePostTab(0), isFalse);
     });
   });
+
+  group('member with posting enabled', () {
+    const nav = HomeNav(hasAdminAccess: false, membersCanPost: true);
+
+    test('can post from Home without an Admin tab', () {
+      expect(nav.canPost, isTrue);
+      expect(nav.showCreatePostOnWeb(0), isTrue);
+      expect(nav.webTabs, isNot(contains(HomeNavTab.admin)));
+      expect(nav.mobileTabs, contains(HomeNavTab.post));
+      expect(nav.isMobilePostTab(1), isTrue);
+    });
+  });
 }

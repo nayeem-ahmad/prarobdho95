@@ -2,11 +2,15 @@ enum HomeNavTab { home, directory, updates, feedback, post, admin }
 
 /// Home tabs and posting access. The post feed lives on Home; only admins post.
 class HomeNav {
-  const HomeNav({required this.hasAdminAccess});
+  const HomeNav({
+    required this.hasAdminAccess,
+    this.membersCanPost = false,
+  });
 
   final bool hasAdminAccess;
+  final bool membersCanPost;
 
-  bool get canPost => hasAdminAccess;
+  bool get canPost => hasAdminAccess || membersCanPost;
 
   List<HomeNavTab> get webTabs => hasAdminAccess
       ? const [
@@ -21,7 +25,7 @@ class HomeNav {
           HomeNavTab.feedback,
         ];
 
-  List<HomeNavTab> get mobileTabs => hasAdminAccess
+  List<HomeNavTab> get mobileTabs => canPost
       ? const [
           HomeNavTab.home,
           HomeNavTab.post,

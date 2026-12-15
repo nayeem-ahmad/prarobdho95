@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prarobdho95/models/app_settings.dart';
 import 'package:prarobdho95/models/home_content.dart';
 import 'package:prarobdho95/utils/home_classmates.dart';
 import 'package:prarobdho95/utils/home_feed_layout.dart';
@@ -15,6 +16,20 @@ void main() {
     expect(HomeFeedLayout.feedColumnsForWindow(1399), 1);
     expect(HomeFeedLayout.feedColumnsForWindow(1400), 2);
     expect(HomeFeedLayout.feedColumnsForWindow(1800), 2);
+  });
+
+  test('max columns 1 never yields two even at 1800', () {
+    const one = AppSettings(maxFeedColumns: 1);
+    expect(HomeFeedLayout.feedColumnsForWindow(1400, settings: one), 1);
+    expect(HomeFeedLayout.feedColumnsForWindow(1800, settings: one), 1);
+  });
+
+  test('max columns 3 uses the third breakpoint', () {
+    const three = AppSettings(maxFeedColumns: 3);
+    expect(HomeFeedLayout.feedColumnsForWindow(1399, settings: three), 1);
+    expect(HomeFeedLayout.feedColumnsForWindow(1400, settings: three), 2);
+    expect(HomeFeedLayout.feedColumnsForWindow(1799, settings: three), 2);
+    expect(HomeFeedLayout.feedColumnsForWindow(1800, settings: three), 3);
   });
 
   testWidgets('two-pane shell keeps a 320-wide side next to the feed',
