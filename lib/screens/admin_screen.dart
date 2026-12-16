@@ -1,20 +1,51 @@
 import 'package:flutter/material.dart';
+import '../app_navigator.dart';
+import '../models/admin_tool.dart';
+import '../models/feedback.dart';
+import '../models/join_request.dart';
+import '../models/user_role.dart';
+import '../services/feedback_service.dart';
 import '../services/firebase_service.dart';
 import '../services/membership_service.dart';
 import '../services/role_service.dart';
-import '../models/user_role.dart';
-import 'manage_members_screen.dart';
-import 'manage_notices_screen.dart';
-import 'manage_galleries_screen.dart';
+import '../theme/app_theme.dart';
+import '../utils/app_paths.dart';
+import '../utils/responsive_utils.dart';
+import '../widgets/admin_web_inbox.dart';
 import 'app_settings_screen.dart';
-import 'edit_home_screen.dart';
 import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
+import 'edit_home_screen.dart';
+import 'manage_galleries_screen.dart';
+import 'manage_members_screen.dart';
+import 'manage_notices_screen.dart';
 import 'pending_approvals_screen.dart';
-import '../theme/app_theme.dart';
 
 class AdminScreen extends StatefulWidget {
-  const AdminScreen({super.key});
+  const AdminScreen({
+    super.key,
+    this.role,
+    this.group,
+    this.pendingRequests,
+    this.openFeedback,
+    this.useWebInbox,
+    this.onApprove,
+    this.onReject,
+    this.onMarkDone,
+    this.onOpenTool,
+    this.onOpenFeedback,
+  });
+
+  final UserRole? role;
+  final String? group;
+  final List<JoinRequest>? pendingRequests;
+  final List<FeedbackItem>? openFeedback;
+  final bool? useWebInbox;
+  final Future<void> Function(String uid)? onApprove;
+  final Future<void> Function(String uid, {String? reason})? onReject;
+  final Future<void> Function(String id)? onMarkDone;
+  final ValueChanged<AdminTool>? onOpenTool;
+  final ValueChanged<String>? onOpenFeedback;
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
@@ -28,7 +59,13 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
-    _loadUserRole();
+    if (widget.role != null) {
+      _currentUserRole = widget.role;
+      _currentUserGroup = widget.group;
+      _isLoadingRole = false;
+    } else {
+      _loadUserRole();
+    }
   }
 
   Future<void> _loadUserRole() async {
@@ -44,26 +81,163 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  bool _useWebInbox(BuildContext context) =>
+      widget.useWebInbox ?? ResponsiveUtils.useWebLayout(context);
+
+  Future<void> _approve(String uid) async {
+    if (widget.onApprove != null) {
+      await widget.onApprove!(uid);
+      return;
+    }
+    await MembershipService.approve(uid);
+  }
+
+  Future<void> _reject(String uid, {String? reason}) async {
+    if (widget.onReject != null) {
+      await widget.onReject!(uid, reason: reason);
+      return;
+    }
+    await MembershipService.reject(uid, reason: reason);
+  }
+
+  Future<void> _markDone(String id) async {
+    if (widget.onMarkDone != null) {
+      await widget.onMarkDone!(id);
+      return;
+    }
+    final user = FirebaseService.currentUser;
+    await FeedbackService.markDone(
+      feedbackId: id,
+      uid: user?.uid ?? '',
+      name: user?.displayName ?? user?.email ?? 'Admin',
+    );
+  }
+
+  void _openFeedback(String id) {
+    if (widget.onOpenFeedback != null) {
+      widget.onOpenFeedback!(id);
+      return;
+    }
+    AppNavigator.go(AppPaths.feedback);
+  }
+
+  void _openTool(AdminTool tool) {
+    if (widget.onOpenTool != null) {
+      widget.onOpenTool!(tool);
+      return;
+    }
+    switch (tool) {
+      case AdminTool.members:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ManageMembersScreen()),
+        );
+      case AdminTool.home:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EditHomeScreen()),
+        );
+      case AdminTool.notices:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ManageNoticesScreen()),
+        );
+      case AdminTool.memories:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ManageGalleriesScreen()),
+        );
+      case AdminTool.notifications:
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const ComposeNotificationScreen(),
+          ),
+        );
+      case AdminTool.settings:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AppSettingsScreen()),
+        );
+      case AdminTool.importCsv:
+        Navigator.of(context).pushNamed('/admin-import');
+      case AdminTool.clearData:
+        Navigator.of(context).pushNamed('/clear-data');
+    }
+  }
+
+  Widget _inbox({
+    required UserRole role,
+    required List<JoinRequest> pending,
+    required List<FeedbackItem> feedback,
+  }) {
+    return AdminWebInbox(
+      role: role,
+      group: _currentUserGroup,
+      pendingRequests: pending,
+      openFeedback: feedback,
+      onApprove: _approve,
+      onReject: (uid) => _reject(uid),
+      onMarkDone: _markDone,
+      onOpenTool: _openTool,
+      onOpenFeedback: _openFeedback,
+    );
+  }
+
+  Widget _webBody(UserRole role) {
+    final injectedPending = widget.pendingRequests;
+    final injectedFeedback = widget.openFeedback;
+    if (injectedPending != null && injectedFeedback != null) {
+      return _inbox(
+        role: role,
+        pending: injectedPending,
+        feedback: injectedFeedback,
+      );
+    }
+    return StreamBuilder<List<JoinRequest>>(
+      stream: MembershipService.watchPendingRequests(),
+      builder: (context, pendingSnap) {
+        return StreamBuilder<List<FeedbackItem>>(
+          stream: FeedbackService.watchAll(),
+          builder: (context, feedbackSnap) {
+            return _inbox(
+              role: role,
+              pending: injectedPending ?? pendingSnap.data ?? const [],
+              feedback: injectedFeedback ?? feedbackSnap.data ?? const [],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _approvalsSquare(double width, int count) {
+    final label = count > 0 ? 'Approvals ($count)' : 'Approvals';
+    return _buildSquareButton(
+      icon: Icons.how_to_reg,
+      label: label,
+      color: Theme.of(context).colorScheme.primary,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const PendingApprovalsScreen(),
+          ),
+        );
+      },
+      width: width,
+    );
+  }
+
   Widget _buildApprovalsButton(double width) {
+    final injected = widget.pendingRequests;
+    if (injected != null) {
+      return _approvalsSquare(width, injected.length);
+    }
     return StreamBuilder<int>(
       stream: MembershipService.watchPendingCount(),
       builder: (context, snapshot) {
-        final count = snapshot.data ?? 0;
-        final label = count > 0 ? 'Approvals ($count)' : 'Approvals';
-        return _buildSquareButton(
-          icon: Icons.how_to_reg,
-          label: label,
-          color: Theme.of(context).colorScheme.primary,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const PendingApprovalsScreen(),
-              ),
-            );
-          },
-          width: width,
-        );
+        return _approvalsSquare(width, snapshot.data ?? 0);
       },
     );
   }
@@ -122,6 +296,12 @@ class _AdminScreenState extends State<AdminScreen> {
     final textTheme = Theme.of(context).textTheme;
     
     if (_isLoadingRole) {
+      if (_useWebInbox(context)) {
+        return const Scaffold(
+          backgroundColor: AppTheme.primaryLighter,
+          body: Center(child: CircularProgressIndicator()),
+        );
+      }
       return Scaffold(
         appBar: AppBar(
           title: const Text('Admin'),
@@ -131,7 +311,6 @@ class _AdminScreenState extends State<AdminScreen> {
             tooltip: 'Back',
           ),
           actions: [
-            // Debug button to check role
             IconButton(
               icon: const Icon(Icons.bug_report),
               onPressed: () {
@@ -153,6 +332,13 @@ class _AdminScreenState extends State<AdminScreen> {
     final isSuperAdmin = _currentUserRole == UserRole.superAdmin;
     final isAdmin = _currentUserRole == UserRole.admin || isSuperAdmin;
     final isGroupAdmin = _currentUserRole == UserRole.groupAdmin;
+
+    if (_useWebInbox(context)) {
+      return Scaffold(
+        backgroundColor: AppTheme.primaryLighter,
+        body: _webBody(_currentUserRole ?? UserRole.member),
+      );
+    }
 
     String getManageMembersTitle() {
       if (isSuperAdmin || isAdmin) {
