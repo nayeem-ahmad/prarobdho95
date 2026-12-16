@@ -210,7 +210,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('New message'),
           content: SizedBox(
@@ -219,21 +219,32 @@ class _MessagesScreenState extends State<MessagesScreen> {
             child: NewMessageDialog(
               members: members,
               onPick: (id) async {
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
                 if (_injected) {
                   _open(Conversation.fromMap(id, {'type': 'dm'}));
                   return;
                 }
-                final conversationId = await MessagingService.ensureDm(
-                  selfUid: _uid,
-                  otherUid: id,
-                );
-                if (!mounted) return;
-                _open(
-                  Conversation.fromMap(conversationId, {
-                    'type': 'dm',
-                  }),
-                );
+                try {
+                  final conversationId = await MessagingService.ensureDm(
+                    selfUid: _uid,
+                    otherUid: id,
+                  );
+                  if (!mounted) return;
+                  _open(
+                    Conversation.fromMap(conversationId, {
+                      'type': 'dm',
+                      'memberIds': [_uid, id]..sort(),
+                    }),
+                  );
+                } catch (_) {
+                  if (!mounted) return;
+                  _open(
+                    Conversation.fromMap(Conversation.dmId(_uid, id), {
+                      'type': 'dm',
+                      'memberIds': [_uid, id]..sort(),
+                    }),
+                  );
+                }
               },
             ),
           ),

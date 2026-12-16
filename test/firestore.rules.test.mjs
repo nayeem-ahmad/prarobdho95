@@ -865,6 +865,18 @@ test('member cannot create a DM that omits themselves', async () => {
   );
 });
 
+test('member can get a missing DM they would belong to, then create it', async () => {
+  const ref = memberDb().collection('conversations').doc('member1_newfriend');
+  await assertSucceeds(ref.get());
+  await assertSucceeds(ref.set(sampleDm('member1', 'newfriend')));
+});
+
+test('member cannot get a missing DM they would not belong to', async () => {
+  await assertFails(
+    memberDb().collection('conversations').doc('outsider1_outsider2').get(),
+  );
+});
+
 test('approved member can send a batch message; pending cannot', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection('conversations').doc('batch').set(sampleBatch());

@@ -330,7 +330,17 @@ service cloud.firestore {
                && lastReadSelfOnly();
       }
 
-      allow read: if isApproved() && messagingEnabled() && (
+      function isOwnPossibleDmId() {
+        return conversationId.matches('^' + request.auth.uid + '_.*')
+               || conversationId.matches('.*_' + request.auth.uid + '$');
+      }
+
+      allow get: if isApproved() && messagingEnabled() && (
+                   conversationId == 'batch'
+                   || (resource == null && isOwnPossibleDmId())
+                   || (resource != null && request.auth.uid in resource.data.memberIds)
+                 );
+      allow list: if isApproved() && messagingEnabled() && (
                     conversationId == 'batch'
                     || request.auth.uid in resource.data.memberIds
                   );

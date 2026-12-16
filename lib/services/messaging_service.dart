@@ -101,12 +101,20 @@ class MessagingService {
   }) async {
     final id = Conversation.dmId(selfUid, otherUid);
     final ref = _col.doc(id);
-    final existing = await ref.get();
-    if (existing.exists) return id;
-    await ref.set({
-      ...dmCreatePayload(selfUid: selfUid, otherUid: otherUid),
-      'lastAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      final existing = await ref.get();
+      if (existing.exists) return id;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+    }
+    try {
+      await ref.set({
+        ...dmCreatePayload(selfUid: selfUid, otherUid: otherUid),
+        'lastAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+    }
     return id;
   }
 

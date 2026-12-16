@@ -52,6 +52,32 @@ void main() {
     expect(find.text('Send a message.'), findsOneWidget);
   });
 
+  testWidgets('picking a member from New message opens the composer',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MessagesScreen(
+          conversations: conversations,
+          messages: const [],
+          currentUid: 'u1',
+          splitLayout: false,
+          members: const [
+            (id: 'u2', name: 'Khaled Hasan'),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('messages-compose')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Khaled Hasan'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('chat-thread')), findsOneWidget);
+    expect(find.byKey(const Key('chat-input')), findsOneWidget);
+    expect(find.text('New message'), findsNothing);
+  });
+
   testWidgets('messaging off shows turned-off copy', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
