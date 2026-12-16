@@ -12,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/membership_registration_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/pending_approval_screen.dart';
+import 'screens/post_detail_screen.dart';
 import 'screens/signin_screen.dart';
 import 'screens/update_role_screen.dart';
 import 'services/firebase_service.dart';
@@ -126,10 +127,7 @@ class AppRouterDelegate extends RouterDelegate<String>
 
     if (gate == AccessGate.signIn) {
       pages.add(
-        const MaterialPage<void>(
-          key: ValueKey('login'),
-          child: SignInScreen(),
-        ),
+        const MaterialPage<void>(key: ValueKey('login'), child: SignInScreen()),
       );
     } else if (gate == AccessGate.loading) {
       pages.add(
@@ -143,27 +141,29 @@ class AppRouterDelegate extends RouterDelegate<String>
         MaterialPage<void>(
           key: const ValueKey('membership-register'),
           child: MembershipRegistrationScreen(
-            initialName: (_profile?['displayName'] as String?) ??
+            initialName:
+                (_profile?['displayName'] as String?) ??
                 FirebaseService.currentUser?.displayName,
             initialStudentId: _profile?['studentId'] as String?,
             initialDepartment: _profile?['department'] as String?,
             rejectionReason: _profile?['rejectionReason'] as String?,
-            onSubmit: ({
-              required studentId,
-              required displayName,
-              required department,
-            }) async {
-              final uid = FirebaseService.currentUser?.uid;
-              if (uid == null) {
-                throw 'Sign in again to submit this request.';
-              }
-              await MembershipService.submitRegistration(
-                uid: uid,
-                studentId: studentId,
-                displayName: displayName,
-                department: department,
-              );
-            },
+            onSubmit:
+                ({
+                  required studentId,
+                  required displayName,
+                  required department,
+                }) async {
+                  final uid = FirebaseService.currentUser?.uid;
+                  if (uid == null) {
+                    throw 'Sign in again to submit this request.';
+                  }
+                  await MembershipService.submitRegistration(
+                    uid: uid,
+                    studentId: studentId,
+                    displayName: displayName,
+                    department: department,
+                  );
+                },
             onSignOut: FirebaseService.signOut,
           ),
         ),
@@ -181,11 +181,12 @@ class AppRouterDelegate extends RouterDelegate<String>
         ),
       );
     } else {
+      final postId = AppPaths.postIdFrom(_path);
       pages.add(
         MaterialPage<void>(
           key: const ValueKey('home'),
           child: HomeScreen(
-            path: _homePath,
+            path: postId != null ? AppPaths.home : _homePath,
             onPathChanged: go,
           ),
         ),
@@ -196,6 +197,10 @@ class AppRouterDelegate extends RouterDelegate<String>
             key: ValueKey('notifications'),
             child: NotificationsScreen(),
           ),
+        );
+      } else if (postId != null) {
+        pages.add(
+          PostDetailPage(key: ValueKey('post-$postId'), postId: postId),
         );
       } else if (_path == AppPaths.adminImport) {
         pages.add(
@@ -226,6 +231,13 @@ class AppRouterDelegate extends RouterDelegate<String>
       pages: pages,
       onDidRemovePage: (page) {
         final key = page.key;
+        if (key is ValueKey<String> && key.value.startsWith('post-')) {
+          final removedId = key.value.substring('post-'.length);
+          if (AppPaths.postIdFrom(_path) == removedId) {
+            go(AppPaths.home);
+          }
+          return;
+        }
         if (key == const ValueKey('notifications') ||
             key == const ValueKey('admin-import') ||
             key == const ValueKey('update-role') ||

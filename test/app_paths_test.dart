@@ -58,6 +58,37 @@ void main() {
     );
   });
 
+  test('post path encodes and round-trips the Firestore id', () {
+    expect(AppPaths.post('abc123'), '/posts/abc123');
+    expect(AppPaths.postIdFrom('/posts/abc123'), 'abc123');
+    expect(AppPaths.postIdFrom('/posts/abc123/'), 'abc123');
+    expect(AppPaths.postIdFrom('/posts/a%2Fb'), 'a/b');
+    expect(AppPaths.postIdFrom('/posts/'), isNull);
+    expect(AppPaths.postIdFrom('/posts'), isNull);
+    expect(AppPaths.postIdFrom('/posts/a/b'), isNull);
+    expect(AppPaths.postIdFrom('/directory'), isNull);
+  });
+
+  test('signed-in members keep a post URL', () {
+    expect(
+      AppPaths.resolveSignedIn('/posts/abc123', hasAdminAccess: false),
+      '/posts/abc123',
+    );
+    expect(
+      AppPaths.resolveSignedIn('/posts/abc123', hasAdminAccess: true),
+      '/posts/abc123',
+    );
+    expect(
+      AppPaths.resolveSignedIn('/posts/a/b', hasAdminAccess: true),
+      AppPaths.home,
+    );
+  });
+
+  test('a post URL is the Home tab', () {
+    expect(AppPaths.homeTabFor('/posts/abc123'), HomeNavTab.home);
+    expect(AppPaths.keepsHomePath('/posts/abc123'), isFalse);
+  });
+
   test('home tab paths round-trip on web', () {
     expect(AppPaths.homeTabFor('/'), HomeNavTab.home);
     expect(AppPaths.homeTabFor('/directory'), HomeNavTab.directory);

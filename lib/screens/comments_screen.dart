@@ -4,6 +4,7 @@ import '../models/comment.dart';
 import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
+import '../utils/post_links.dart';
 import 'edit_post_screen.dart';
 
 class CommentsScreen extends StatefulWidget {
@@ -22,7 +23,6 @@ class _CommentsScreenState extends State<CommentsScreen> {
   bool _isAdmin = false;
 
   bool get _isOwnPost => widget.post.authorUid == _currentUser?.uid;
-  bool get _showMenu => _isOwnPost || _isAdmin;
 
   @override
   void initState() {
@@ -49,17 +49,29 @@ class _CommentsScreenState extends State<CommentsScreen> {
       appBar: AppBar(
         title: const Text('Comments'),
         actions: [
-          if (_showMenu)
-            PopupMenuButton<String>(
-              tooltip: 'Post options',
-              onSelected: (value) {
-                if (value == 'edit') {
-                  _handleEditPost();
-                } else if (value == 'delete') {
-                  _handleDeletePost();
-                }
-              },
-              itemBuilder: (context) => [
+          PopupMenuButton<String>(
+            tooltip: 'Post options',
+            onSelected: (value) {
+              if (value == 'share') {
+                PostLinks.copyOrShare(context, widget.post.id);
+              } else if (value == 'edit') {
+                _handleEditPost();
+              } else if (value == 'delete') {
+                _handleDeletePost();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'share',
+                child: Row(
+                  children: [
+                    Icon(Icons.link, size: 20),
+                    SizedBox(width: 12),
+                    Text('Share'),
+                  ],
+                ),
+              ),
+              if (_isOwnPost || _isAdmin)
                 const PopupMenuItem(
                   value: 'edit',
                   child: Row(
@@ -70,19 +82,19 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     ],
                   ),
                 ),
-                if (_isOwnPost)
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                        SizedBox(width: 12),
-                        Text('Delete Post', style: TextStyle(color: Colors.red)),
-                      ],
-                    ),
+              if (_isOwnPost)
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                      SizedBox(width: 12),
+                      Text('Delete Post', style: TextStyle(color: Colors.red)),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -92,9 +104,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.grey[100],
-              border: Border(
-                bottom: BorderSide(color: Colors.grey[300]!),
-              ),
+              border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,9 +152,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
               stream: PostService.getCommentsStream(widget.post.id),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Error: ${snapshot.error}'),
-                  );
+                  return Center(child: Text('Error: ${snapshot.error}'));
                 }
 
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -158,8 +166,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.chat_bubble_outline,
-                            size: 64, color: Colors.grey[400]),
+                        Icon(
+                          Icons.chat_bubble_outline,
+                          size: 64,
+                          color: Colors.grey[400],
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'No comments yet',
@@ -274,7 +285,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Post'),
-        content: const Text('Are you sure you want to delete this post? This will also delete all comments.'),
+        content: const Text(
+          'Are you sure you want to delete this post? This will also delete all comments.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -294,15 +307,15 @@ class _CommentsScreenState extends State<CommentsScreen> {
         await PostService.deletePost(widget.post.id);
         if (mounted) {
           Navigator.pop(context, true); // Return to updates screen
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Post deleted')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Post deleted')));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: ${e.toString()}')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
         }
       }
     }
@@ -333,9 +346,9 @@ class _CommentsScreenState extends State<CommentsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
       }
     } finally {
       if (mounted) {
@@ -371,15 +384,15 @@ class _CommentsScreenState extends State<CommentsScreen> {
           commentId: comment.id,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Comment deleted')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Comment deleted')));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: ${e.toString()}')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
         }
       }
     }
@@ -435,10 +448,7 @@ class _CommentItem extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       comment.getTimeAgo(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                     ),
                     if (isOwnComment) ...[
                       const Spacer(),
@@ -453,10 +463,7 @@ class _CommentItem extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  comment.text,
-                  style: const TextStyle(fontSize: 14),
-                ),
+                Text(comment.text, style: const TextStyle(fontSize: 14)),
               ],
             ),
           ),

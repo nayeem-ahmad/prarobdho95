@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prarobdho95/app_navigator.dart';
 import 'package:prarobdho95/models/poll.dart';
 import 'package:prarobdho95/models/post.dart';
 import 'package:prarobdho95/screens/updates_screen.dart';
@@ -47,8 +48,9 @@ Widget _cardHost(Post post) {
 }
 
 void main() {
-  testWidgets('web poll card without an image keeps the author near the top',
-      (tester) async {
+  testWidgets('web poll card without an image keeps the author near the top', (
+    tester,
+  ) async {
     await tester.pumpWidget(_cardHost(_pollPost()));
 
     final cardTop = tester.getTopLeft(find.byType(DesktopPostCard)).dy;
@@ -57,8 +59,9 @@ void main() {
     expect(authorTop - cardTop, lessThan(60));
   });
 
-  testWidgets('web poll card shows the poll options on the card',
-      (tester) async {
+  testWidgets('web poll card shows the poll options on the card', (
+    tester,
+  ) async {
     await tester.pumpWidget(_cardHost(_pollPost()));
 
     expect(find.text('Yes, I am in'), findsOneWidget);
@@ -73,8 +76,32 @@ void main() {
     expect(likeTop - optionBottom, lessThan(120));
 
     final cardBottom = tester.getBottomLeft(find.byType(Card)).dy;
-    final likeBottom =
-        tester.getBottomLeft(find.byIcon(Icons.favorite_border)).dy;
+    final likeBottom = tester
+        .getBottomLeft(find.byIcon(Icons.favorite_border))
+        .dy;
     expect(cardBottom - likeBottom, lessThan(24));
+  });
+
+  testWidgets('member sees Share on the post menu', (tester) async {
+    await tester.pumpWidget(_cardHost(_pollPost()));
+
+    expect(find.byTooltip('Post options'), findsOneWidget);
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+  });
+
+  testWidgets('tapping the card opens the post path', (tester) async {
+    String? opened;
+    AppNavigator.goPath = (path) => opened = path;
+    addTearDown(() => AppNavigator.goPath = null);
+
+    await tester.pumpWidget(_cardHost(_pollPost()));
+    await tester.tap(find.text('Nayeem Ahmad'));
+    await tester.pump();
+
+    expect(opened, '/posts/p1');
   });
 }

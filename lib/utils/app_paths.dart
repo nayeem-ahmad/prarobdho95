@@ -13,6 +13,7 @@ class AppPaths {
   static const adminImport = '/admin-import';
   static const updateRole = '/update-role';
   static const clearData = '/clear-data';
+  static const postsPrefix = '/posts/';
 
   static const Set<String> adminOnly = {
     admin,
@@ -43,11 +44,33 @@ class AppPaths {
     return value;
   }
 
+  static String post(String id) => '$postsPrefix${Uri.encodeComponent(id)}';
+
+  static String? postIdFrom(String path) {
+    final normalized = normalize(path);
+    if (!normalized.startsWith(postsPrefix)) {
+      return null;
+    }
+    final rest = normalized.substring(postsPrefix.length);
+    if (rest.isEmpty || rest.contains('/')) {
+      return null;
+    }
+    final id = Uri.decodeComponent(rest);
+    if (id.isEmpty || id == '.' || id == '..') {
+      return null;
+    }
+    return id;
+  }
+
   static String resolveSignedIn(
     String requestedPath, {
     required bool hasAdminAccess,
   }) {
     final path = normalize(requestedPath);
+    final postId = postIdFrom(path);
+    if (postId != null) {
+      return post(postId);
+    }
     switch (path) {
       case home:
       case directory:
