@@ -33,19 +33,28 @@ class FeedbackService {
 
   static Future<void> create({
     required String text,
+    String description = '',
     required FeedbackType type,
     required String authorUid,
     required String authorName,
   }) async {
     final trimmed = text.trim();
-    final error = FeedbackItem.validateText(trimmed);
-    if (error != null) {
-      throw error;
+    final trimmedDescription = description.trim();
+    final titleError = FeedbackItem.validateTitle(trimmed);
+    if (titleError != null) {
+      throw titleError;
+    }
+    final descriptionError = FeedbackItem.validateDescription(
+      trimmedDescription,
+    );
+    if (descriptionError != null) {
+      throw descriptionError;
     }
     await _col.add({
       'authorUid': authorUid,
       'authorName': authorName,
       'text': trimmed,
+      'description': trimmedDescription,
       'type': type.wire,
       'createdAt': FieldValue.serverTimestamp(),
       'upvotedBy': <String>[],

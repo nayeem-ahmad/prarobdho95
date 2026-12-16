@@ -662,6 +662,22 @@ test('approved member can create and read suggestions', async () => {
   await assertSucceeds(memberDb().collection('suggestions').get());
 });
 
+test('approved member can create suggestion with description', async () => {
+  await assertSucceeds(
+    memberDb().collection('suggestions').add(
+      sampleSuggestion('member1', { description: 'Need it before reunion' }),
+    ),
+  );
+});
+
+test('description over 4000 is rejected', async () => {
+  await assertFails(
+    memberDb().collection('suggestions').add(
+      sampleSuggestion('member1', { description: 'a'.repeat(4001) }),
+    ),
+  );
+});
+
 test('pending and signed-out users cannot read or create suggestions', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection('suggestions').doc('pub').set(

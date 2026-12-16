@@ -55,6 +55,7 @@ class FeedbackItem {
     required this.authorName,
     required this.text,
     required this.createdAt,
+    this.description = '',
     this.type = FeedbackType.improvement,
     this.upvotedBy = const [],
     this.status = FeedbackStatus.open,
@@ -63,10 +64,14 @@ class FeedbackItem {
     this.resolvedByName,
   });
 
+  static const titleMaxLength = 120;
+  static const descriptionMaxLength = 4000;
+
   final String id;
   final String authorUid;
   final String authorName;
   final String text;
+  final String description;
   final FeedbackType type;
   final DateTime createdAt;
   final List<String> upvotedBy;
@@ -77,6 +82,7 @@ class FeedbackItem {
 
   bool get isOpen => status == FeedbackStatus.open;
   bool get isDone => status == FeedbackStatus.done;
+  bool get hasDescription => description.trim().isNotEmpty;
   int get upvoteCount => upvotedBy.length;
 
   bool isUpvotedBy(String uid) => upvotedBy.contains(uid);
@@ -107,6 +113,25 @@ class FeedbackItem {
     return null;
   }
 
+  static String? validateTitle(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return 'Enter a title';
+    }
+    if (text.length > titleMaxLength) {
+      return 'Keep the title under $titleMaxLength characters';
+    }
+    return null;
+  }
+
+  static String? validateDescription(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.length > descriptionMaxLength) {
+      return 'Keep the description under $descriptionMaxLength characters';
+    }
+    return null;
+  }
+
   static List<FeedbackItem> ranked(Iterable<FeedbackItem> items) {
     final copy = List<FeedbackItem>.from(items);
     copy.sort((a, b) {
@@ -132,6 +157,7 @@ class FeedbackItem {
       authorUid: (data['authorUid'] as String?) ?? '',
       authorName: (data['authorName'] as String?) ?? 'Unknown',
       text: (data['text'] as String?) ?? '',
+      description: (data['description'] as String?) ?? '',
       type: FeedbackType.from(data['type'] as String?),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       upvotedBy: List<String>.from(data['upvotedBy'] ?? const []),
@@ -147,6 +173,7 @@ class FeedbackItem {
       'authorUid': authorUid,
       'authorName': authorName,
       'text': text,
+      'description': description,
       'type': type.wire,
       'createdAt': Timestamp.fromDate(createdAt),
       'upvotedBy': upvotedBy,

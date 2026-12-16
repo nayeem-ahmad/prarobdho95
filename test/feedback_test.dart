@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/feedback.dart';
+import 'package:prarobdho95/utils/feedback_markdown.dart';
 
 FeedbackItem feedback({
   String id = 's1',
@@ -125,5 +127,89 @@ void main() {
     );
     expect(comment.formattedDateTime, '14 Dec, 10:32 AM');
     expect(comment.displayLine, 'Tamanna · 14 Dec, 10:32 AM');
+  });
+
+  test('missing description reads as empty', () {
+    final fromMap = FeedbackItem.fromMap('s1', {
+      'authorUid': 'u1',
+      'authorName': 'Nayeem',
+      'text': 'Add a blood-donor filter',
+      'type': 'bugFix',
+    });
+    expect(fromMap.description, '');
+    expect(fromMap.hasDescription, isFalse);
+
+    final withDescription = FeedbackItem.fromMap('s2', {
+      'authorUid': 'u1',
+      'authorName': 'Nayeem',
+      'text': 'Add a blood-donor filter',
+      'description': 'Need it before reunion',
+      'type': 'bugFix',
+    });
+    expect(withDescription.description, 'Need it before reunion');
+    expect(withDescription.hasDescription, isTrue);
+    expect(withDescription.toMap()['description'], 'Need it before reunion');
+  });
+
+  test('validateTitle rejects empty and over 120', () {
+    expect(FeedbackItem.validateTitle(null), 'Enter a title');
+    expect(FeedbackItem.validateTitle(''), 'Enter a title');
+    expect(FeedbackItem.validateTitle('   '), 'Enter a title');
+    expect(FeedbackItem.validateTitle('  Add a filter  '), isNull);
+    expect(FeedbackItem.validateTitle('a' * 120), isNull);
+    expect(
+      FeedbackItem.validateTitle('a' * 121),
+      'Keep the title under 120 characters',
+    );
+  });
+
+  test('validateDescription allows empty and rejects over 4000', () {
+    expect(FeedbackItem.validateDescription(null), isNull);
+    expect(FeedbackItem.validateDescription(''), isNull);
+    expect(FeedbackItem.validateDescription('   '), isNull);
+    expect(FeedbackItem.validateDescription('Need it before reunion'), isNull);
+    expect(FeedbackItem.validateDescription('a' * 4000), isNull);
+    expect(
+      FeedbackItem.validateDescription('a' * 4001),
+      'Keep the description under 4000 characters',
+    );
+  });
+
+  test('plainText strips markdown markers', () {
+    expect(
+      FeedbackMarkdown.plainText('**bold** donor filter'),
+      'bold donor filter',
+    );
+    expect(
+      FeedbackMarkdown.plainText('[link](https://example.com) and *italic*'),
+      'link and italic',
+    );
+    expect(
+      FeedbackMarkdown.plainText('- first\n- second'),
+      'first second',
+    );
+  });
+
+  test('wrap inserts markers around the selection', () {
+    final controller = TextEditingController(text: 'bold donor');
+    controller.selection = const TextSelection(baseOffset: 0, extentOffset: 4);
+    FeedbackMarkdown.wrap(controller, left: '**', right: '**');
+    expect(controller.text, '**bold** donor');
+    expect(controller.selection.baseOffset, 6);
+    expect(controller.selection.extentOffset, 6);
+  });
+
+  test('toggleList prefixes the current line with "- "', () {
+    final controller = TextEditingController(text: 'first\nsecond');
+    controller.selection = const TextSelection.collapsed(offset: 8);
+    FeedbackMarkdown.toggleList(controller);
+    expect(controller.text, 'first\n- second');
+  });
+
+  test('toggleList prefixes the first line when the cursor is at the start', () {
+    final controller = TextEditingController(text: 'first');
+    controller.selection = const TextSelection.collapsed(offset: 0);
+    FeedbackMarkdown.toggleList(controller);
+    expect(controller.text, '- first');
   });
 }

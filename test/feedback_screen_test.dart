@@ -7,6 +7,7 @@ import 'package:prarobdho95/theme/app_theme.dart';
 FeedbackItem _item({
   required String id,
   required String text,
+  String description = '',
   String authorUid = 'u1',
   String authorName = 'Nayeem',
   List<String> upvotedBy = const [],
@@ -19,6 +20,7 @@ FeedbackItem _item({
     authorUid: authorUid,
     authorName: authorName,
     text: text,
+    description: description,
     type: type,
     createdAt: createdAt ?? DateTime(2026, 12, 12, 9),
     upvotedBy: upvotedBy,
@@ -32,7 +34,8 @@ Future<void> _pump(
   Map<String, List<FeedbackComment>> comments = const {},
   String currentUserId = 'u1',
   bool isAdmin = false,
-  Future<void> Function(FeedbackType type, String text)? onShare,
+  Future<void> Function(FeedbackType type, String text, String description)?
+      onShare,
   Future<void> Function(String id)? onToggleUpvote,
   Future<void> Function(String id)? onMarkDone,
   Future<void> Function(String id, String text)? onAddComment,
@@ -162,20 +165,25 @@ void main() {
     expect(commentText, 'Booked a hall.');
   });
 
-  testWidgets('Share submits type and trimmed text and blocks empty input',
+  testWidgets('Share submits type, title, and description and blocks empty title',
       (tester) async {
     FeedbackType? sharedType;
     String? shared;
+    String? sharedDescription;
     await _pump(
       tester,
-      onShare: (type, text) async {
+      onShare: (type, text, description) async {
         sharedType = type;
         shared = text;
+        sharedDescription = description;
       },
     );
 
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Title'), findsOneWidget);
+    expect(find.text('Description'), findsOneWidget);
 
     await tester.tap(find.byType(DropdownButton<FeedbackType>));
     await tester.pumpAndSettle();
@@ -189,13 +197,138 @@ void main() {
     await tester.tap(find.text('Submit'));
     await tester.pump();
     expect(shared, isNull);
-    expect(find.text('Enter your feedback'), findsOneWidget);
+    expect(find.text('Enter a title'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '  Add a blood-donor filter  ');
+    await tester.enterText(
+      find.byKey(const Key('feedback-title-field')),
+      '  Add a blood-donor filter  ',
+    );
+    await tester.enterText(
+      find.byKey(const Key('feedback-description-field')),
+      '  Need it before reunion  ',
+    );
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
     expect(sharedType, FeedbackType.bugFix);
     expect(shared, 'Add a blood-donor filter');
+    expect(sharedDescription, 'Need it before reunion');
+  });
+
+  testWidgets('Share allows an empty description', (tester) async {
+    String? shared;
+    String? sharedDescription;
+    await _pump(
+      tester,
+      onShare: (type, text, description) async {
+        shared = text;
+        sharedDescription = description;
+      },
+    );
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('feedback-title-field')),
+      'Add a filter',
+    );
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(shared, 'Add a filter');
+    expect(sharedDescription, '');
+  });
+
+  testWidgets('Bold toolbar wraps selected description text', (tester) async {
+    String? sharedDescription;
+    await _pump(
+      tester,
+      onShare: (type, text, description) async {
+        sharedDescription = description;
+      },
+    );
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('feedback-title-field')),
+      'Add a filter',
+    );
+    await tester.enterText(
+      find.byKey(const Key('feedback-description-field')),
+      'bold donor',
+    );
+    final editable = tester.state<EditableTextState>(
+      find.descendant(
+        of: find.byKey(const Key('feedback-description-field')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    editable.userUpdateTextEditingValue(
+      const TextEditingValue(
+        text: 'bold donor',
+        selection: TextSelection(baseOffset: 0, extentOffset: 4),
+      ),
+      SelectionChangedCause.tap,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('markdown-bold')));
+    await tester.pump();
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(sharedDescription, '**bold** donor');
+  });
+
+  testWidgets('card shows a two-line plain description preview', (tester) async {
+    await _pump(
+      tester,
+      items: [
+        _item(
+          id: 's1',
+          text: 'Add a blood-donor filter',
+          description: '**bold** donor filter for Directory',
+        ),
+      ],
+    );
+
+    expect(find.text('Add a blood-donor filter'), findsOneWidget);
+    final preview = find.byKey(const Key('feedback-description-s1'));
+    expect(preview, findsOneWidget);
+    final previewText = tester.widget<Text>(preview);
+    expect(previewText.data, 'bold donor filter for Directory');
+    expect(previewText.maxLines, 2);
+    expect(find.textContaining('**'), findsNothing);
+  });
+
+  testWidgets('tapping the description preview expands rendered markdown',
+      (tester) async {
+    await _pump(
+      tester,
+      items: [
+        _item(
+          id: 's1',
+          text: 'Add a blood-donor filter',
+          description: '**bold** donor filter',
+        ),
+      ],
+    );
+
+    expect(find.byKey(const Key('feedback-description-md-s1')), findsNothing);
+    await tester.tap(find.byKey(const Key('feedback-description-s1')));
+    await tester.pump();
+    expect(find.byKey(const Key('feedback-description-md-s1')), findsOneWidget);
+  });
+
+  testWidgets('upvote sits on the same row as the title', (tester) async {
+    await _pump(
+      tester,
+      items: [
+        _item(id: 's1', text: 'Reunion in Dhaka this winter'),
+      ],
+    );
+
+    final titleTop =
+        tester.getRect(find.text('Reunion in Dhaka this winter')).top;
+    final voteTop = tester.getRect(find.byTooltip('Upvote')).top;
+    expect((titleTop - voteTop).abs(), lessThan(20));
   });
 
   testWidgets('author can delete open feedback', (tester) async {

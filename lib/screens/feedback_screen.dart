@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../models/feedback.dart';
 import '../services/feedback_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/feedback_markdown.dart';
+import '../widgets/markdown_composer.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({
@@ -30,7 +33,11 @@ class FeedbackScreen extends StatefulWidget {
   final bool? isAdmin;
   final bool embedded;
   final VoidCallback? onClose;
-  final Future<void> Function(FeedbackType type, String text)? onShare;
+  final Future<void> Function(
+    FeedbackType type,
+    String text,
+    String description,
+  )? onShare;
   final Future<void> Function(String id)? onToggleUpvote;
   final Future<void> Function(String id)? onMarkDone;
   final Future<void> Function(String id, String text)? onAddComment;
@@ -72,13 +79,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
   }
 
-  Future<void> _share(FeedbackType type, String text) async {
+  Future<void> _share(
+    FeedbackType type,
+    String text,
+    String description,
+  ) async {
     if (widget.onShare != null) {
-      await widget.onShare!(type, text);
+      await widget.onShare!(type, text, description);
       return;
     }
     await FeedbackService.create(
       text: text,
+      description: description,
       type: type,
       authorUid: _uid,
       authorName: _name,
@@ -173,9 +185,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return _FeedbackCard(
@@ -249,37 +261,53 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 class _ShareFeedbackDialog extends StatefulWidget {
   const _ShareFeedbackDialog({required this.onSubmit});
 
-  final Future<void> Function(FeedbackType type, String text) onSubmit;
+  final Future<void> Function(
+    FeedbackType type,
+    String text,
+    String description,
+  ) onSubmit;
 
   @override
   State<_ShareFeedbackDialog> createState() => _ShareFeedbackDialogState();
 }
 
 class _ShareFeedbackDialogState extends State<_ShareFeedbackDialog> {
-  final _controller = TextEditingController();
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
   FeedbackType _type = FeedbackType.improvement;
-  String? _error;
+  String? _titleError;
+  String? _descriptionError;
   bool _busy = false;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _titleController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final message = FeedbackItem.validateText(_controller.text);
-    if (message != null) {
+    final titleError = FeedbackItem.validateTitle(_titleController.text);
+    final descriptionError = FeedbackItem.validateDescription(
+      _descriptionController.text,
+    );
+    if (titleError != null || descriptionError != null) {
       setState(() {
-        _error = message;
+        _titleError = titleError;
+        _descriptionError = descriptionError;
       });
       return;
     }
     setState(() {
       _busy = true;
-      _error = null;
+      _titleError = null;
+      _descriptionError = null;
     });
-    await widget.onSubmit(_type, _controller.text.trim());
+    await widget.onSubmit(
+      _type,
+      _titleController.text.trim(),
+      _descriptionController.text.trim(),
+    );
     if (mounted) {
       Navigator.pop(context);
     }
@@ -291,47 +319,59 @@ class _ShareFeedbackDialogState extends State<_ShareFeedbackDialog> {
       title: const Text('Share feedback'),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InputDecorator(
-              decoration: const InputDecoration(labelText: 'Type'),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<FeedbackType>(
-                  value: _type,
-                  isExpanded: true,
-                  items: [
-                    for (final type in FeedbackType.values)
-                      DropdownMenuItem(
-                        value: type,
-                        child: Text(type.label),
-                      ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            setState(() {
-                              _type = value;
-                            });
-                          }
-                        },
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InputDecorator(
+                decoration: const InputDecoration(labelText: 'Type'),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<FeedbackType>(
+                    value: _type,
+                    isExpanded: true,
+                    items: [
+                      for (final type in FeedbackType.values)
+                        DropdownMenuItem(
+                          value: type,
+                          child: Text(type.label),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() {
+                                _type = value;
+                              });
+                            }
+                          },
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _controller,
-              maxLines: 5,
-              maxLength: 1000,
-              autofocus: true,
-              enabled: !_busy,
-              decoration: InputDecoration(
-                hintText: 'What should the group consider?',
-                errorText: _error,
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('feedback-title-field'),
+                controller: _titleController,
+                maxLines: 2,
+                maxLength: FeedbackItem.titleMaxLength,
+                autofocus: true,
+                enabled: !_busy,
+                decoration: InputDecoration(
+                  labelText: 'Title',
+                  hintText: 'What should the group consider?',
+                  errorText: _titleError,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              MarkdownComposer(
+                controller: _descriptionController,
+                hint: 'Add details (optional)',
+                maxLength: FeedbackItem.descriptionMaxLength,
+                enabled: !_busy,
+                errorText: _descriptionError,
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -376,6 +416,7 @@ class _FeedbackCard extends StatefulWidget {
 class _FeedbackCardState extends State<_FeedbackCard> {
   final _commentController = TextEditingController();
   bool _busy = false;
+  bool _descriptionExpanded = false;
 
   @override
   void dispose() {
@@ -424,28 +465,60 @@ class _FeedbackCardState extends State<_FeedbackCard> {
     final voted = item.isUpvotedBy(widget.currentUserId);
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Column(
+                  children: [
+                    IconButton(
+                      tooltip: 'Upvote',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      onPressed:
+                          _busy ? null : () => _run(widget.onToggleUpvote),
+                      icon: Icon(
+                        voted
+                            ? Icons.arrow_upward
+                            : Icons.arrow_upward_outlined,
+                        size: 18,
+                        color: voted ? AppTheme.primaryColor : null,
+                      ),
+                    ),
+                    Text(
+                      '${item.upvoteCount}',
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 4),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         item.text,
-                        style: textTheme.titleMedium?.copyWith(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Wrap(
                         spacing: 8,
-                        runSpacing: 4,
+                        runSpacing: 2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
@@ -456,12 +529,12 @@ class _FeedbackCardState extends State<_FeedbackCard> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
+                              horizontal: 6,
+                              vertical: 1,
                             ),
                             decoration: BoxDecoration(
                               color: AppTheme.primaryLight,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               item.type.label,
@@ -471,24 +544,68 @@ class _FeedbackCardState extends State<_FeedbackCard> {
                               ),
                             ),
                           ),
+                          if (widget.isAdmin && item.isOpen)
+                            TextButton(
+                              onPressed:
+                                  _busy ? null : () => _run(widget.onMarkDone),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('Mark done'),
+                            ),
                         ],
                       ),
+                      if (item.hasDescription) ...[
+                        const SizedBox(height: 4),
+                        if (_descriptionExpanded)
+                          MarkdownBody(
+                            key: Key('feedback-description-md-${item.id}'),
+                            data: item.description,
+                            shrinkWrap: true,
+                            styleSheet: MarkdownStyleSheet(
+                              p: textTheme.bodySmall,
+                            ),
+                          )
+                        else
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _descriptionExpanded = true;
+                              });
+                            },
+                            child: Text(
+                              FeedbackMarkdown.plainText(item.description),
+                              key: Key('feedback-description-${item.id}'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
                 if (item.isDone)
                   Container(
+                    margin: const EdgeInsets.only(left: 4),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 2,
                     ),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryLight,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       'Done',
-                      style: textTheme.labelMedium?.copyWith(
+                      style: textTheme.labelSmall?.copyWith(
                         color: AppTheme.primaryColor,
                         fontWeight: FontWeight.w700,
                       ),
@@ -497,6 +614,7 @@ class _FeedbackCardState extends State<_FeedbackCard> {
                 if (widget.onDelete != null)
                   PopupMenuButton<String>(
                     tooltip: 'Feedback options',
+                    padding: EdgeInsets.zero,
                     onSelected: (value) {
                       if (value == 'delete') {
                         _run(widget.onDelete!);
@@ -511,57 +629,43 @@ class _FeedbackCardState extends State<_FeedbackCard> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Upvote',
-                  onPressed: _busy ? null : () => _run(widget.onToggleUpvote),
-                  icon: Icon(
-                    voted ? Icons.arrow_upward : Icons.arrow_upward_outlined,
-                    color: voted ? AppTheme.primaryColor : null,
-                  ),
-                ),
-                Text(
-                  '${item.upvoteCount}',
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (widget.isAdmin && item.isOpen) ...[
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _busy ? null : () => _run(widget.onMarkDone),
-                    child: const Text('Mark done'),
-                  ),
-                ],
-              ],
-            ),
             for (final comment in comments) ...[
-              const SizedBox(height: 8),
-              Text(
-                comment.displayLine,
-                style: textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primaryColor,
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(left: 36),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      comment.displayLine,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                    Text(
+                      comment.text,
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-              Text(comment.text),
             ],
             if (widget.isAdmin) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               TextField(
                 controller: _commentController,
                 minLines: 1,
-                maxLines: 3,
+                maxLines: 2,
+                style: textTheme.bodySmall,
                 decoration: const InputDecoration(
+                  isDense: true,
                   hintText: 'Add an admin comment',
                 ),
               ),
-              const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton(
+                child: TextButton(
                   onPressed: _busy
                       ? null
                       : () async {
@@ -578,6 +682,9 @@ class _FeedbackCardState extends State<_FeedbackCard> {
                           await _run(() => widget.onAddComment(text));
                           _commentController.clear();
                         },
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
                   child: const Text('Comment'),
                 ),
               ),

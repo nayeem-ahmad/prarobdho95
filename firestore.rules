@@ -358,7 +358,10 @@ service cloud.firestore {
                          'featureRequest',
                          'other',
                        ]
-                    && request.resource.data.upvotedBy == [];
+                    && request.resource.data.upvotedBy == []
+                    && (!('description' in request.resource.data)
+                        || (request.resource.data.description is string
+                            && request.resource.data.description.size() <= 4000));
 
       allow update: if isApproved() && (
                       isAdmin()
