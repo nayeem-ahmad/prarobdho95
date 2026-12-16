@@ -16,9 +16,13 @@ import 'notifications_screen.dart';
 import 'feedback_screen.dart';
 import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
+import '../models/conversation.dart';
+import '../services/messaging_service.dart';
 import '../utils/app_paths.dart';
 import '../utils/home_nav.dart';
+import '../utils/messaging_launch.dart';
 import '../widgets/call_listener.dart';
+import 'messages_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -41,8 +45,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _membersCanPost = false;
+  bool _messagingEnabled = true;
   bool _isLoading = true;
+  int _unreadMessages = 0;
   StreamSubscription? _settingsSub;
+  StreamSubscription? _inboxSub;
   final GlobalKey<DirectoryScreenState> _directoryKey =
       GlobalKey<DirectoryScreenState>();
   final GlobalKey<UpdatesScreenState> _updatesKey =
@@ -51,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   HomeNav get _nav => HomeNav(
         hasAdminAccess: _hasAdminAccess,
         membersCanPost: _membersCanPost,
+        messagingEnabled: _messagingEnabled,
       );
 
   bool get _pathDriven => widget.onPathChanged != null;
@@ -108,15 +116,71 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _checkAdminAccess();
+    MessagingLaunch.conversationId.addListener(_onMessagingLaunch);
     _settingsSub = AppSettingsService.watch().listen((settings) {
       if (!mounted) return;
-      setState(() => _membersCanPost = settings.membersCanPost);
+      final wasEnabled = _messagingEnabled;
+      setState(() {
+        _membersCanPost = settings.membersCanPost;
+        _messagingEnabled = settings.messagingEnabled;
+      });
+      if (wasEnabled != _messagingEnabled) {
+        _listenInbox();
+      }
+      _bounceMessagesIfDisabled();
     });
+    _listenInbox();
+  }
+
+  void _onMessagingLaunch() {
+    if (MessagingLaunch.conversationId.value == null) return;
+    if (!_messagingEnabled) return;
+    _go(AppPaths.messages);
+  }
+
+  void _bounceMessagesIfDisabled() {
+    if (_messagingEnabled) return;
+    if (AppPaths.homeTabFor(widget.path) == HomeNavTab.messages) {
+      _go(AppPaths.home);
+    }
+  }
+
+  void _listenInbox() {
+    _inboxSub?.cancel();
+    _inboxSub = null;
+    if (!_messagingEnabled) {
+      if (_unreadMessages != 0) {
+        setState(() => _unreadMessages = 0);
+      }
+      return;
+    }
+    final uid = FirebaseService.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    _inboxSub = MessagingService.watchInbox(uid).listen((items) {
+      if (!mounted) return;
+      final n = Conversation.unreadCount(items, uid);
+      if (n != _unreadMessages) {
+        setState(() => _unreadMessages = n);
+      }
+    });
+  }
+
+  Widget _messagesNavIcon({required bool selected}) {
+    final icon = Icon(
+      selected ? Icons.chat_bubble : Icons.chat_bubble_outline,
+    );
+    if (_unreadMessages <= 0) return icon;
+    return Badge(
+      label: Text(_unreadMessages > 99 ? '99+' : '$_unreadMessages'),
+      child: icon,
+    );
   }
 
   @override
   void dispose() {
+    MessagingLaunch.conversationId.removeListener(_onMessagingLaunch);
     _settingsSub?.cancel();
+    _inboxSub?.cancel();
     super.dispose();
   }
 
@@ -131,6 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (resolved != widget.path) {
         widget.onPathChanged?.call(resolved);
       }
+      _bounceMessagesIfDisabled();
     }
   }
 
@@ -151,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (resolved != widget.path) {
       widget.onPathChanged?.call(resolved);
     }
+    _bounceMessagesIfDisabled();
   }
 
   bool _isSuperAdmin() {
@@ -170,6 +236,11 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       case HomeNavTab.directory:
         return DirectoryScreen(key: _directoryKey);
+      case HomeNavTab.messages:
+        return MessagesScreen(
+          messagingEnabled: _messagingEnabled,
+          initialConversationId: MessagingLaunch.conversationId.value,
+        );
       case HomeNavTab.feedback:
         return FeedbackScreen(
           embedded: ResponsiveUtils.useWebLayout(context),
@@ -216,6 +287,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.people),
             label: 'Directory',
           );
+        case HomeNavTab.messages:
+          return NavigationDestination(
+            icon: _messagesNavIcon(selected: false),
+            selectedIcon: _messagesNavIcon(selected: true),
+            label: 'Messages',
+          );
         case HomeNavTab.feedback:
           return const NavigationDestination(
             icon: Icon(Icons.feedback_outlined),
@@ -245,6 +322,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),
             label: Text('Directory'),
+          );
+        case HomeNavTab.messages:
+          return NavigationRailDestination(
+            icon: _messagesNavIcon(selected: false),
+            selectedIcon: _messagesNavIcon(selected: true),
+            label: const Text('Messages'),
           );
         case HomeNavTab.updates:
           return const NavigationRailDestination(
@@ -651,6 +734,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return Icons.home;
       case HomeNavTab.directory:
         return Icons.people;
+      case HomeNavTab.messages:
+        return Icons.chat_bubble;
       case HomeNavTab.updates:
         return Icons.campaign_rounded;
       case HomeNavTab.feedback:

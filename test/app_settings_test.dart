@@ -5,6 +5,7 @@ void main() {
   test('empty map equals today defaults', () {
     final settings = AppSettings.fromMap(null);
     expect(settings.callingEnabled, isTrue);
+    expect(settings.messagingEnabled, isTrue);
     expect(settings.membersCanPost, isFalse);
     expect(settings.sideColumnWidth, 320);
     expect(settings.twoColumnMinWindowWidth, 1400);
@@ -16,6 +17,7 @@ void main() {
   test('true posting and false calling round-trip', () {
     final settings = AppSettings.fromMap({
       'callingEnabled': false,
+      'messagingEnabled': false,
       'membersCanPost': true,
       'sideColumnWidth': 280,
       'twoColumnMinWindowWidth': 1200,
@@ -23,11 +25,13 @@ void main() {
       'threeColumnMinWindowWidth': 1700,
     });
     expect(settings.callingEnabled, isFalse);
+    expect(settings.messagingEnabled, isFalse);
     expect(settings.membersCanPost, isTrue);
     expect(settings.sideColumnWidth, 280);
     expect(settings.maxFeedColumns, 3);
     expect(AppSettings.fromMap(settings.toMap()).membersCanPost, isTrue);
     expect(AppSettings.fromMap(settings.toMap()).callingEnabled, isFalse);
+    expect(AppSettings.fromMap(settings.toMap()).messagingEnabled, isFalse);
   });
 
   test('clamps side width, max columns, and breakpoints', () {

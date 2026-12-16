@@ -4,6 +4,7 @@ import 'home_nav.dart';
 class AppPaths {
   static const home = '/';
   static const directory = '/directory';
+  static const messages = '/messages';
   static const updates = '/updates';
   static const admin = '/admin';
   static const notifications = '/notifications';
@@ -74,6 +75,7 @@ class AppPaths {
     switch (path) {
       case home:
       case directory:
+      case messages:
       case notifications:
       case feedback:
         return path;
@@ -112,6 +114,8 @@ class AppPaths {
     switch (normalize(path)) {
       case directory:
         return HomeNavTab.directory;
+      case messages:
+        return HomeNavTab.messages;
       case updates:
         return HomeNavTab.home;
       case feedback:
@@ -130,6 +134,8 @@ class AppPaths {
         return home;
       case HomeNavTab.directory:
         return directory;
+      case HomeNavTab.messages:
+        return messages;
       case HomeNavTab.updates:
         return home;
       case HomeNavTab.feedback:

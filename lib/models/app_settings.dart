@@ -6,6 +6,7 @@ class AppSettings {
   static const minBreakpoint = 900.0;
 
   final bool callingEnabled;
+  final bool messagingEnabled;
   final bool membersCanPost;
   final double sideColumnWidth;
   final double twoColumnMinWindowWidth;
@@ -14,6 +15,7 @@ class AppSettings {
 
   const AppSettings({
     this.callingEnabled = true,
+    this.messagingEnabled = true,
     this.membersCanPost = false,
     this.sideColumnWidth = 320,
     this.twoColumnMinWindowWidth = 1400,
@@ -31,6 +33,7 @@ class AppSettings {
     if (three < two) three = two;
     return AppSettings(
       callingEnabled: data?['callingEnabled'] != false,
+      messagingEnabled: data?['messagingEnabled'] != false,
       membersCanPost: data?['membersCanPost'] == true,
       sideColumnWidth: _clamp(
         _readDouble(data?['sideColumnWidth'], 320),
@@ -45,6 +48,7 @@ class AppSettings {
 
   Map<String, dynamic> toMap() => {
         'callingEnabled': callingEnabled,
+        'messagingEnabled': messagingEnabled,
         'membersCanPost': membersCanPost,
         'sideColumnWidth': sideColumnWidth,
         'twoColumnMinWindowWidth': twoColumnMinWindowWidth,
@@ -54,6 +58,7 @@ class AppSettings {
 
   AppSettings copyWith({
     bool? callingEnabled,
+    bool? messagingEnabled,
     bool? membersCanPost,
     double? sideColumnWidth,
     double? twoColumnMinWindowWidth,
@@ -62,6 +67,7 @@ class AppSettings {
   }) {
     return AppSettings.fromMap({
       'callingEnabled': callingEnabled ?? this.callingEnabled,
+      'messagingEnabled': messagingEnabled ?? this.messagingEnabled,
       'membersCanPost': membersCanPost ?? this.membersCanPost,
       'sideColumnWidth': sideColumnWidth ?? this.sideColumnWidth,
       'twoColumnMinWindowWidth':
@@ -101,6 +107,7 @@ class AppSettings {
   bool operator ==(Object other) {
     return other is AppSettings &&
         other.callingEnabled == callingEnabled &&
+        other.messagingEnabled == messagingEnabled &&
         other.membersCanPost == membersCanPost &&
         other.sideColumnWidth == sideColumnWidth &&
         other.twoColumnMinWindowWidth == twoColumnMinWindowWidth &&
@@ -111,6 +118,7 @@ class AppSettings {
   @override
   int get hashCode => Object.hash(
         callingEnabled,
+        messagingEnabled,
         membersCanPost,
         sideColumnWidth,
         twoColumnMinWindowWidth,

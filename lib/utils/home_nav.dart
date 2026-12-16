@@ -1,37 +1,39 @@
-enum HomeNavTab { home, directory, updates, feedback, post, admin }
+enum HomeNavTab { home, directory, messages, updates, feedback, post, admin }
 
 /// Home tabs and posting access. The post feed lives on Home; only admins post.
 class HomeNav {
   const HomeNav({
     required this.hasAdminAccess,
     this.membersCanPost = false,
+    this.messagingEnabled = true,
   });
 
   final bool hasAdminAccess;
   final bool membersCanPost;
+  final bool messagingEnabled;
 
   bool get canPost => hasAdminAccess || membersCanPost;
 
-  List<HomeNavTab> get webTabs => hasAdminAccess
-      ? const [
-          HomeNavTab.home,
-          HomeNavTab.directory,
-          HomeNavTab.feedback,
-          HomeNavTab.admin,
-        ]
-      : const [
-          HomeNavTab.home,
-          HomeNavTab.directory,
-          HomeNavTab.feedback,
-        ];
+  List<HomeNavTab> get webTabs => [
+        HomeNavTab.home,
+        HomeNavTab.directory,
+        if (messagingEnabled) HomeNavTab.messages,
+        HomeNavTab.feedback,
+        if (hasAdminAccess) HomeNavTab.admin,
+      ];
 
   List<HomeNavTab> get mobileTabs => canPost
-      ? const [
+      ? [
           HomeNavTab.home,
           HomeNavTab.post,
+          if (messagingEnabled) HomeNavTab.messages,
           HomeNavTab.directory,
         ]
-      : const [HomeNavTab.home, HomeNavTab.directory];
+      : [
+          HomeNavTab.home,
+          if (messagingEnabled) HomeNavTab.messages,
+          HomeNavTab.directory,
+        ];
 
   HomeNavTab webTabAt(int index) => _tabAt(webTabs, index);
 
@@ -63,6 +65,8 @@ class HomeNav {
         return 'Home';
       case HomeNavTab.directory:
         return 'Directory';
+      case HomeNavTab.messages:
+        return 'Messages';
       case HomeNavTab.updates:
         return 'Updates';
       case HomeNavTab.feedback:

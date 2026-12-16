@@ -24,6 +24,10 @@ void main() {
       AppPaths.feedback,
     );
     expect(
+      AppPaths.resolveSignedIn('/messages', hasAdminAccess: false),
+      AppPaths.messages,
+    );
+    expect(
       AppPaths.resolveSignedIn('/suggestions', hasAdminAccess: false),
       AppPaths.feedback,
     );
@@ -32,6 +36,9 @@ void main() {
   test('feedback is a home tab; notifications stay an overlay', () {
     expect(AppPaths.homeTabFor('/feedback'), HomeNavTab.feedback);
     expect(AppPaths.pathForHomeTab(HomeNavTab.feedback), AppPaths.feedback);
+    expect(AppPaths.homeTabFor('/messages'), HomeNavTab.messages);
+    expect(AppPaths.pathForHomeTab(HomeNavTab.messages), AppPaths.messages);
+    expect(AppPaths.keepsHomePath('/messages'), isFalse);
     expect(AppPaths.keepsHomePath('/feedback'), isFalse);
     expect(AppPaths.keepsHomePath('/notifications'), isTrue);
     expect(AppPaths.keepsHomePath('/directory'), isFalse);
@@ -92,6 +99,8 @@ void main() {
   test('home tab paths round-trip on web', () {
     expect(AppPaths.homeTabFor('/'), HomeNavTab.home);
     expect(AppPaths.homeTabFor('/directory'), HomeNavTab.directory);
+    expect(AppPaths.homeTabFor('/messages'), HomeNavTab.messages);
+    expect(AppPaths.pathForHomeTab(HomeNavTab.messages), AppPaths.messages);
     expect(AppPaths.homeTabFor('/updates'), HomeNavTab.home);
     expect(AppPaths.homeTabFor('/admin'), HomeNavTab.admin);
     expect(AppPaths.pathForHomeTab(HomeNavTab.home), AppPaths.home);

@@ -20,6 +20,7 @@ class AppSettingsForm extends StatefulWidget {
 
 class _AppSettingsFormState extends State<AppSettingsForm> {
   late bool _callingEnabled;
+  late bool _messagingEnabled;
   late bool _membersCanPost;
   late int _maxFeedColumns;
   late final TextEditingController _sideWidth;
@@ -30,6 +31,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
   void initState() {
     super.initState();
     _callingEnabled = widget.settings.callingEnabled;
+    _messagingEnabled = widget.settings.messagingEnabled;
     _membersCanPost = widget.settings.membersCanPost;
     _maxFeedColumns = widget.settings.maxFeedColumns;
     _sideWidth = TextEditingController(
@@ -55,6 +57,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     widget.onSave(
       AppSettings.fromMap({
         'callingEnabled': _callingEnabled,
+        'messagingEnabled': _messagingEnabled,
         'membersCanPost': _membersCanPost,
         'sideColumnWidth': double.tryParse(_sideWidth.text) ??
             widget.settings.sideColumnWidth,
@@ -79,6 +82,14 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
           value: _callingEnabled,
           activeThumbColor: AppTheme.primaryColor,
           onChanged: (value) => setState(() => _callingEnabled = value),
+        ),
+        SwitchListTile(
+          key: const Key('settings-messaging'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Messaging'),
+          value: _messagingEnabled,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _messagingEnabled = value),
         ),
         SwitchListTile(
           key: const Key('settings-members-can-post'),

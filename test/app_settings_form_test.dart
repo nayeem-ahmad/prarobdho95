@@ -18,6 +18,7 @@ void main() {
     );
 
     expect(find.text('Voice & video calling'), findsOneWidget);
+    expect(find.text('Messaging'), findsOneWidget);
     expect(find.text('Members can create posts'), findsOneWidget);
     expect(find.text('Side width'), findsOneWidget);
     expect(find.text('Second column from'), findsOneWidget);
@@ -40,11 +41,13 @@ void main() {
     );
 
     await tester.tap(find.byKey(const Key('settings-calling')));
+    await tester.tap(find.byKey(const Key('settings-messaging')));
     await tester.tap(find.byKey(const Key('settings-members-can-post')));
     await tester.tap(find.byKey(const Key('settings-save')));
     await tester.pump();
 
     expect(saved?.callingEnabled, isFalse);
+    expect(saved?.messagingEnabled, isFalse);
     expect(saved?.membersCanPost, isTrue);
   });
 

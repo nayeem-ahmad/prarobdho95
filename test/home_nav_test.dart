@@ -5,21 +5,22 @@ void main() {
   group('member', () {
     const nav = HomeNav(hasAdminAccess: false);
 
-    test('web tabs are Home, Directory, Feedback', () {
+    test('web tabs are Home, Directory, Messages, Feedback', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
+          HomeNavTab.messages,
           HomeNavTab.feedback,
         ],
       );
     });
 
-    test('mobile tabs are Home, Directory', () {
+    test('mobile tabs are Home, Messages, Directory', () {
       expect(
         nav.mobileTabs,
-        [HomeNavTab.home, HomeNavTab.directory],
+        [HomeNavTab.home, HomeNavTab.messages, HomeNavTab.directory],
       );
     });
 
@@ -33,12 +34,13 @@ void main() {
       expect(nav.showCreatePostOnWeb(0), isFalse);
     });
 
-    test('web index 1 is Directory and 2 is Feedback', () {
+    test('web index 1 is Directory and 2 is Messages', () {
       expect(nav.webTabAt(0), HomeNavTab.home);
       expect(nav.webTitle(0), 'Home');
       expect(nav.webTabAt(1), HomeNavTab.directory);
-      expect(nav.webTabAt(2), HomeNavTab.feedback);
-      expect(nav.webTitle(2), 'Feedback');
+      expect(nav.webTabAt(2), HomeNavTab.messages);
+      expect(nav.webTitle(2), 'Messages');
+      expect(nav.webTabAt(3), HomeNavTab.feedback);
     });
 
     test('Updates is not a tab and indexes as Home', () {
@@ -52,24 +54,26 @@ void main() {
   group('admin', () {
     const nav = HomeNav(hasAdminAccess: true);
 
-    test('web tabs keep Home, Directory, Feedback, Admin', () {
+    test('web tabs keep Home, Directory, Messages, Feedback, Admin', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
+          HomeNavTab.messages,
           HomeNavTab.feedback,
           HomeNavTab.admin,
         ],
       );
     });
 
-    test('mobile tabs keep Home, Post, Directory', () {
+    test('mobile tabs keep Home, Post, Messages, Directory', () {
       expect(
         nav.mobileTabs,
         [
           HomeNavTab.home,
           HomeNavTab.post,
+          HomeNavTab.messages,
           HomeNavTab.directory,
         ],
       );
@@ -81,6 +85,7 @@ void main() {
       expect(nav.showCreatePostOnWeb(1), isFalse);
       expect(nav.showCreatePostOnWeb(2), isFalse);
       expect(nav.showCreatePostOnWeb(3), isFalse);
+      expect(nav.showCreatePostOnWeb(4), isFalse);
     });
 
     test('mobile index 1 is the Post action', () {
@@ -98,6 +103,25 @@ void main() {
       expect(nav.webTabs, isNot(contains(HomeNavTab.admin)));
       expect(nav.mobileTabs, contains(HomeNavTab.post));
       expect(nav.isMobilePostTab(1), isTrue);
+    });
+  });
+
+  group('messaging off', () {
+    const nav = HomeNav(hasAdminAccess: false, messagingEnabled: false);
+
+    test('omits Messages from web and mobile', () {
+      expect(
+        nav.webTabs,
+        [
+          HomeNavTab.home,
+          HomeNavTab.directory,
+          HomeNavTab.feedback,
+        ],
+      );
+      expect(
+        nav.mobileTabs,
+        [HomeNavTab.home, HomeNavTab.directory],
+      );
     });
   });
 }

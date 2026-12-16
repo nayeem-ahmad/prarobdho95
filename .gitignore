@@ -49,3 +49,4 @@ android/local.properties
 .firebase/
 releases/
 .getaibd/
+.superpowers/

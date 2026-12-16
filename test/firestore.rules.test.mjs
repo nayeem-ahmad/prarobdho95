@@ -797,3 +797,148 @@ test('author can delete an open suggestion but not a done one', async () => {
   await assertSucceeds(adminDb().collection('suggestions').doc('done-own').delete());
 });
 
+function sampleBatch() {
+  return {
+    type: 'batch',
+    title: 'Prarobdho 95',
+    lastText: '',
+    lastSenderName: '',
+    mutedBy: [],
+    lastReadAtBy: {},
+  };
+}
+
+function sampleDm(a, b) {
+  const memberIds = [a, b].sort();
+  return {
+    type: 'dm',
+    memberIds,
+    lastText: '',
+    lastSenderName: '',
+    mutedBy: [],
+    lastReadAtBy: {},
+  };
+}
+
+function sampleChatMessage(senderId, text = 'hello') {
+  return {
+    senderId,
+    senderName: 'Member',
+    text,
+    createdAt: new Date(),
+  };
+}
+
+test('approved member can create and read the batch conversation', async () => {
+  await assertSucceeds(
+    memberDb().collection('conversations').doc('batch').set(sampleBatch()),
+  );
+  await assertSucceeds(memberDb().collection('conversations').doc('batch').get());
+});
+
+test('pending member cannot read the batch conversation', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('conversations').doc('batch').set(sampleBatch());
+  });
+  await assertFails(pendingDb().collection('conversations').doc('batch').get());
+});
+
+test('dm is readable only by its two members', async () => {
+  await assertSucceeds(
+    memberDb().collection('conversations').doc('member1_member2').set(
+      sampleDm('member1', 'member2'),
+    ),
+  );
+  await assertSucceeds(
+    member2Db().collection('conversations').doc('member1_member2').get(),
+  );
+  await assertFails(
+    groupAdminDb().collection('conversations').doc('member1_member2').get(),
+  );
+});
+
+test('member cannot create a DM that omits themselves', async () => {
+  await assertFails(
+    memberDb().collection('conversations').doc('member2_groupAdmin1').set(
+      sampleDm('member2', 'groupAdmin1'),
+    ),
+  );
+});
+
+test('approved member can send a batch message; pending cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('conversations').doc('batch').set(sampleBatch());
+  });
+  await assertSucceeds(
+    memberDb().collection('conversations').doc('batch').collection('messages').add(
+      sampleChatMessage('member1'),
+    ),
+  );
+  await assertFails(
+    pendingDb().collection('conversations').doc('batch').collection('messages').add(
+      sampleChatMessage('pending1'),
+    ),
+  );
+});
+
+test('sender and admin can delete a batch message; other member and groupAdmin cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('conversations').doc('batch').set(sampleBatch());
+    await db.collection('conversations').doc('batch').collection('messages').doc('m1').set(
+      sampleChatMessage('member1', 'mine'),
+    );
+  });
+  await assertSucceeds(
+    memberDb().collection('conversations').doc('batch').collection('messages').doc('m1').delete(),
+  );
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('conversations').doc('batch').collection('messages').doc('m2').set(
+      sampleChatMessage('member1', 'again'),
+    );
+  });
+  await assertFails(
+    member2Db().collection('conversations').doc('batch').collection('messages').doc('m2').delete(),
+  );
+  await assertFails(
+    groupAdminDb().collection('conversations').doc('batch').collection('messages').doc('m2').delete(),
+  );
+  await assertSucceeds(
+    adminDb().collection('conversations').doc('batch').collection('messages').doc('m2').delete(),
+  );
+});
+
+test('member cannot create a message when messagingEnabled is false', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('siteContent').doc('settings').set({
+      messagingEnabled: false,
+    });
+    await db.collection('conversations').doc('batch').set(sampleBatch());
+  });
+  await assertFails(
+    memberDb().collection('conversations').doc('batch').collection('messages').add(
+      sampleChatMessage('member1'),
+    ),
+  );
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+  });
+});
+
+test('member can mute self on batch and cannot mute someone else', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('conversations').doc('batch').set(sampleBatch());
+  });
+  await assertSucceeds(
+    memberDb().collection('conversations').doc('batch').update({
+      mutedBy: ['member1'],
+    }),
+  );
+  await assertFails(
+    memberDb().collection('conversations').doc('batch').update({
+      mutedBy: ['member1', 'member2'],
+    }),
+  );
+});
+

@@ -6,10 +6,13 @@ import 'package:image_cropper/image_cropper.dart';
 import '../models/app_settings.dart';
 import '../services/app_settings_service.dart';
 import '../services/firebase_service.dart';
+import '../services/messaging_service.dart';
 import '../services/post_service.dart';
 import '../services/calling_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
+import '../utils/directory_columns.dart';
+import '../utils/messaging_launch.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -176,6 +179,22 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   String _callName() {
     final name = (widget.userData['displayName'] as String?)?.trim() ?? '';
     return name.isEmpty ? 'Member' : name;
+  }
+
+  Future<void> _startMessage() async {
+    final self = FirebaseService.currentUser?.uid;
+    if (self == null || self.isEmpty) return;
+    final other = DirectoryColumns.callTargetId(widget.userId, widget.userData);
+    if (other == self) return;
+    final id = await MessagingService.ensureDm(
+      selfUid: self,
+      otherUid: other,
+    );
+    MessagingLaunch.open(id);
+    if (!mounted) return;
+    if (!widget.isEmbedded && Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _selectDate() async {
@@ -564,64 +583,96 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             ),
                           ),
                         ),
-                      if (!_isCurrentUser())
+                      if (!DirectoryColumns.isSelf(
+                        widget.userId,
+                        widget.userData,
+                        FirebaseService.currentUser?.uid,
+                      ))
                         StreamBuilder<AppSettings>(
                           stream: AppSettingsService.watch(),
                           builder: (context, settingsSnap) {
-                            if (settingsSnap.data?.callingEnabled == false) {
+                            final settings =
+                                settingsSnap.data ?? AppSettings.defaults;
+                            final showCall = settings.callingEnabled;
+                            final showMessage = settings.messagingEnabled;
+                            if (!showCall && !showMessage) {
                               return const SizedBox.shrink();
                             }
                             return Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ElevatedButton.icon(
-                                onPressed: () {
-                                  CallingService.startCall(
-                                    context: context,
-                                    targetUserId: widget.userId,
-                                    targetUserName: _callName(),
-                                    targetPhotoUrl: widget.userData['photoUrl'] as String?,
-                                    isVideo: false,
-                                  );
-                                },
-                                icon: const Icon(Icons.call, size: 20),
-                                label: const Text('Voice Call'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF15803D),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                ),
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: [
+                                  if (showMessage)
+                                    FilledButton.tonalIcon(
+                                      onPressed: _startMessage,
+                                      icon: const Icon(
+                                        Icons.chat_bubble_outline,
+                                        size: 20,
+                                      ),
+                                      label: const Text('Message'),
+                                    ),
+                                  if (showCall) ...[
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        CallingService.startCall(
+                                          context: context,
+                                          targetUserId:
+                                              DirectoryColumns.callTargetId(
+                                            widget.userId,
+                                            widget.userData,
+                                          ),
+                                          targetUserName: _callName(),
+                                          targetPhotoUrl: widget.userData[
+                                              'photoUrl'] as String?,
+                                          isVideo: false,
+                                        );
+                                      },
+                                      icon: const Icon(Icons.call, size: 20),
+                                      label: const Text('Voice Call'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF15803D),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        CallingService.startCall(
+                                          context: context,
+                                          targetUserId:
+                                              DirectoryColumns.callTargetId(
+                                            widget.userId,
+                                            widget.userData,
+                                          ),
+                                          targetUserName: _callName(),
+                                          targetPhotoUrl: widget.userData[
+                                              'photoUrl'] as String?,
+                                          isVideo: true,
+                                        );
+                                      },
+                                      icon:
+                                          const Icon(Icons.videocam, size: 20),
+                                      label: const Text('Video Call'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppTheme.primaryColor,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                              const SizedBox(width: 12),
-                              ElevatedButton.icon(
-                                onPressed: () {
-                                  CallingService.startCall(
-                                    context: context,
-                                    targetUserId: widget.userId,
-                                    targetUserName: _callName(),
-                                    targetPhotoUrl: widget.userData['photoUrl'] as String?,
-                                    isVideo: true,
-                                  );
-                                },
-                                icon: const Icon(Icons.videocam, size: 20),
-                                label: const Text('Video Call'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.primaryColor,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
+                            );
                           },
                         ),
                     ],

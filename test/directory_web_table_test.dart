@@ -95,6 +95,70 @@ void main() {
     expect(find.byTooltip('View details'), findsOneWidget);
   });
 
+  testWidgets('shows Message when messaging is enabled', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'u1',
+                data: {'displayName': 'Ada'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            horizontalController: controller,
+            currentUserId: 'me',
+            messagingEnabled: true,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+            onMessage: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Message'), findsOneWidget);
+  });
+
+  testWidgets('hides Message when messaging is disabled or self', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'me',
+                data: {'displayName': 'Me'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            horizontalController: controller,
+            currentUserId: 'me',
+            messagingEnabled: false,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+            onMessage: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Message'), findsNothing);
+  });
+
   testWidgets('hidden columns are omitted from the table', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);

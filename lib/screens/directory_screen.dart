@@ -4,11 +4,13 @@ import '../models/app_settings.dart';
 import '../services/app_settings_service.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
+import '../services/messaging_service.dart';
 import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../models/membership_access.dart';
 import '../models/user_role.dart';
 import '../utils/directory_columns.dart';
+import '../utils/messaging_launch.dart';
 import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
@@ -286,6 +288,21 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       targetPhotoUrl: DirectoryColumns.photoUrl(userData),
       isVideo: isVideo,
     );
+  }
+
+  Future<void> _startDirectoryMessage(
+    String userId,
+    Map<String, dynamic> userData,
+  ) async {
+    final self = FirebaseService.currentUser?.uid;
+    if (self == null || self.isEmpty) return;
+    final other = DirectoryColumns.callTargetId(userId, userData);
+    if (other == self) return;
+    final id = await MessagingService.ensureDm(
+      selfUid: self,
+      otherUid: other,
+    );
+    MessagingLaunch.open(id);
   }
 
   @override
@@ -757,6 +774,8 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                     columnWidths: _columnWidths,
                     callingEnabled:
                         settingsSnap.data?.callingEnabled ?? true,
+                    messagingEnabled:
+                        settingsSnap.data?.messagingEnabled ?? true,
                     onSort: _onSort,
                     onColumnResize: _onColumnResize,
                     onView: _selectUser,
@@ -766,6 +785,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                         _startDirectoryCall(userId, userData, isVideo: false),
                     onVideoCall: (userId, userData) =>
                         _startDirectoryCall(userId, userData, isVideo: true),
+                    onMessage: _startDirectoryMessage,
                   );
                 },
               ),

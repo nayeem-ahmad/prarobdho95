@@ -16,6 +16,7 @@ class DirectoryWebTable extends StatelessWidget {
     required this.onEdit,
     required this.onVoiceCall,
     required this.onVideoCall,
+    this.onMessage,
     this.currentUserId,
     this.sortColumnId = 'id',
     this.sortAscending = true,
@@ -23,6 +24,7 @@ class DirectoryWebTable extends StatelessWidget {
     this.onSort,
     this.onColumnResize,
     this.callingEnabled = true,
+    this.messagingEnabled = true,
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
@@ -37,11 +39,13 @@ class DirectoryWebTable extends StatelessWidget {
   final void Function(String userId, Map<String, dynamic> data) onEdit;
   final void Function(String userId, Map<String, dynamic> data) onVoiceCall;
   final void Function(String userId, Map<String, dynamic> data) onVideoCall;
+  final void Function(String userId, Map<String, dynamic> data)? onMessage;
   final ValueChanged<String>? onSort;
   final void Function(String id, double width)? onColumnResize;
   final bool callingEnabled;
+  final bool messagingEnabled;
 
-  static const double actionWidth = 176;
+  static const double actionWidth = 220;
 
   @override
   Widget build(BuildContext context) {
@@ -195,26 +199,35 @@ class DirectoryWebTable extends StatelessWidget {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    if (callingEnabled &&
-                                        !DirectoryColumns.isSelf(
+                                    if (!DirectoryColumns.isSelf(
                                           user.id,
                                           user.data,
                                           currentUserId,
                                         )) ...[
-                                      _DirectoryActionButton(
-                                        icon: Icons.call,
-                                        color: const Color(0xFF15803D),
-                                        tooltip: 'Voice Call',
-                                        onPressed: () =>
-                                            onVoiceCall(user.id, user.data),
-                                      ),
-                                      _DirectoryActionButton(
-                                        icon: Icons.videocam,
-                                        color: AppTheme.primaryColor,
-                                        tooltip: 'Video Call',
-                                        onPressed: () =>
-                                            onVideoCall(user.id, user.data),
-                                      ),
+                                      if (callingEnabled) ...[
+                                        _DirectoryActionButton(
+                                          icon: Icons.call,
+                                          color: const Color(0xFF15803D),
+                                          tooltip: 'Voice Call',
+                                          onPressed: () =>
+                                              onVoiceCall(user.id, user.data),
+                                        ),
+                                        _DirectoryActionButton(
+                                          icon: Icons.videocam,
+                                          color: AppTheme.primaryColor,
+                                          tooltip: 'Video Call',
+                                          onPressed: () =>
+                                              onVideoCall(user.id, user.data),
+                                        ),
+                                      ],
+                                      if (messagingEnabled && onMessage != null)
+                                        _DirectoryActionButton(
+                                          icon: Icons.chat_bubble_outline,
+                                          color: AppTheme.primaryColor,
+                                          tooltip: 'Message',
+                                          onPressed: () =>
+                                              onMessage!(user.id, user.data),
+                                        ),
                                     ],
                                     _DirectoryActionButton(
                                       icon: Icons.visibility,
