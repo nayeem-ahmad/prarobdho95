@@ -62,209 +62,312 @@ class DirectoryWebTable extends StatelessWidget {
           viewportWidth: constraints.maxWidth,
           actionWidth: actionWidth,
         );
-        final contentWidth = layout.values.fold<double>(
-              0,
-              (total, width) => total + width,
-            ) +
-            actionWidth +
-            32;
-        final tableWidth = math.max(constraints.maxWidth, contentWidth);
+        final dataContentWidth =
+            layout.values.fold<double>(0, (total, width) => total + width) + 32;
+        final dataPaneWidth = math.max(0.0, constraints.maxWidth - actionWidth);
+        final dataWidth = math.max(dataPaneWidth, dataContentWidth);
+        final needsHScroll = dataWidth > dataPaneWidth + 0.5;
 
-        return Scrollbar(
-          controller: horizontalController,
-          thumbVisibility: tableWidth > constraints.maxWidth,
-          notificationPredicate: (notification) =>
-              notification.metrics.axis == Axis.horizontal,
-          child: SingleChildScrollView(
-            controller: horizontalController,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: tableWidth,
-              child: Column(
-                children: [
-                  Container(
-                    color: Colors.grey.shade100,
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                    child: Row(
-                      children: [
-                        for (final column in columns)
-                          SizedBox(
-                            key: Key('directory-col-${column.id}'),
-                            width: layout[column.id],
-                            child: Stack(
-                              children: [
-                                InkWell(
-                                  onTap: onSort == null
-                                      ? null
-                                      : () => onSort!(column.id),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          column.label,
-                                          style: headerStyle,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+        return ClipRect(
+          child: Column(
+            children: [
+              Container(
+                color: Colors.grey.shade100,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Scrollbar(
+                        controller: horizontalController,
+                        thumbVisibility: needsHScroll,
+                        notificationPredicate: (notification) =>
+                            notification.metrics.axis == Axis.horizontal,
+                        child: SingleChildScrollView(
+                          controller: horizontalController,
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            width: dataWidth,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  for (final column in columns)
+                                    SizedBox(
+                                      key: Key('directory-col-${column.id}'),
+                                      width: layout[column.id],
+                                      child: Stack(
+                                        children: [
+                                          InkWell(
+                                            onTap: onSort == null
+                                                ? null
+                                                : () => onSort!(column.id),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    column.label,
+                                                    style: headerStyle,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                if (sortColumnId ==
+                                                    column.id) ...[
+                                                  const SizedBox(width: 4),
+                                                  Icon(
+                                                    sortAscending
+                                                        ? Icons.arrow_upward
+                                                        : Icons.arrow_downward,
+                                                    size: 14,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                          Positioned(
+                                            right: 0,
+                                            top: 0,
+                                            bottom: 0,
+                                            child: MouseRegion(
+                                              cursor: SystemMouseCursors
+                                                  .resizeColumn,
+                                              child: GestureDetector(
+                                                key: Key(
+                                                  'directory-resize-${column.id}',
+                                                ),
+                                                behavior:
+                                                    HitTestBehavior.translucent,
+                                                onHorizontalDragUpdate:
+                                                    onColumnResize == null
+                                                    ? null
+                                                    : (details) {
+                                                        final current = math.max(
+                                                          column.minWidth,
+                                                          columnWidths[column
+                                                                  .id] ??
+                                                              layout[column
+                                                                  .id] ??
+                                                              column.minWidth,
+                                                        );
+                                                        onColumnResize!(
+                                                          column.id,
+                                                          math.max(
+                                                            column.minWidth,
+                                                            current +
+                                                                details
+                                                                    .delta
+                                                                    .dx,
+                                                          ),
+                                                        );
+                                                      },
+                                                child: const SizedBox(width: 8),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      if (sortColumnId == column.id) ...[
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          sortAscending
-                                              ? Icons.arrow_upward
-                                              : Icons.arrow_downward,
-                                          size: 14,
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.resizeColumn,
-                                    child: GestureDetector(
-                                      key: Key('directory-resize-${column.id}'),
-                                      behavior: HitTestBehavior.translucent,
-                                      onHorizontalDragUpdate:
-                                          onColumnResize == null
-                                              ? null
-                                              : (details) {
-                                                  final current = math.max(
-                                                    column.minWidth,
-                                                    columnWidths[column.id] ??
-                                                        layout[column.id] ??
-                                                        column.minWidth,
-                                                  );
-                                                  onColumnResize!(
-                                                    column.id,
-                                                    math.max(
-                                                      column.minWidth,
-                                                      current + details.delta.dx,
-                                                    ),
-                                                  );
-                                                },
-                                      child: const SizedBox(width: 8),
                                     ),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        const SizedBox(
-                          width: actionWidth,
+                        ),
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: Colors.grey.shade200),
+                        ),
+                      ),
+                      child: const SizedBox(
+                        width: actionWidth,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
                           child: Text(
                             'Actions',
                             style: headerStyle,
                             textAlign: TextAlign.center,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: users.length,
-                      itemBuilder: (context, index) {
-                        final user = users[index];
-                        final isSelected = user.id == selectedUserId;
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemExtent: 52,
+                  itemCount: users.length,
+                  itemBuilder: (context, index) {
+                    final user = users[index];
+                    final isSelected = user.id == selectedUserId;
+                    final rowColor = isSelected
+                        ? Colors.blue.shade50
+                        : (index.isEven ? Colors.white : Colors.grey.shade50);
 
-                        return Container(
-                          color: isSelected
-                              ? Colors.blue.shade50
-                              : (index.isEven ? Colors.white : Colors.grey.shade50),
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                          child: Row(
-                            children: [
-                              for (final column in columns)
-                                SizedBox(
-                                  width: layout[column.id],
-                                  child: column.id == 'id'
-                                      ? _DirectoryIdCell(data: user.data)
-                                      : Text(
-                                          DirectoryColumns.valueFor(
-                                            column.id,
-                                            user.data,
-                                          ),
-                                          style: column.id == 'name'
-                                              ? const TextStyle(
-                                                  fontWeight: FontWeight.w500,
-                                                )
-                                              : null,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                    return ColoredBox(
+                      color: rowColor,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: dataPaneWidth,
+                            child: _SyncedHPane(
+                              controller: horizontalController,
+                              contentWidth: dataWidth,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                  horizontal: 16,
                                 ),
-                              SizedBox(
-                                width: actionWidth,
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    if (!DirectoryColumns.isSelf(
-                                          user.id,
-                                          user.data,
-                                          currentUserId,
-                                        )) ...[
-                                      if (callingEnabled) ...[
-                                        _DirectoryActionButton(
-                                          icon: Icons.call,
-                                          color: const Color(0xFF15803D),
-                                          tooltip: 'Voice Call',
-                                          onPressed: () =>
-                                              onVoiceCall(user.id, user.data),
-                                        ),
-                                        _DirectoryActionButton(
-                                          icon: Icons.videocam,
-                                          color: AppTheme.primaryColor,
-                                          tooltip: 'Video Call',
-                                          onPressed: () =>
-                                              onVideoCall(user.id, user.data),
-                                        ),
-                                      ],
-                                      if (messagingEnabled && onMessage != null)
-                                        _DirectoryActionButton(
-                                          icon: Icons.chat_bubble_outline,
-                                          color: AppTheme.primaryColor,
-                                          tooltip: 'Message',
-                                          onPressed: () =>
-                                              onMessage!(user.id, user.data),
-                                        ),
-                                    ],
-                                    _DirectoryActionButton(
-                                      icon: Icons.visibility,
-                                      color: Colors.blue.shade600,
-                                      tooltip: 'View details',
-                                      onPressed: () =>
-                                          onView(user.id, user.data),
-                                    ),
-                                    if (DirectoryColumns.canEditRow(
-                                      userId: user.id,
-                                      currentUserId: currentUserId,
-                                      canEditOthers: canEditOthers,
-                                    ))
-                                      _DirectoryActionButton(
-                                        icon: Icons.edit,
-                                        color: Colors.green.shade600,
-                                        tooltip: 'Edit member',
-                                        onPressed: () =>
-                                            onEdit(user.id, user.data),
+                                    for (final column in columns)
+                                      SizedBox(
+                                        width: layout[column.id],
+                                        child: column.id == 'id'
+                                            ? _DirectoryIdCell(data: user.data)
+                                            : Text(
+                                                DirectoryColumns.valueFor(
+                                                  column.id,
+                                                  user.data,
+                                                ),
+                                                style: column.id == 'name'
+                                                    ? const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      )
+                                                    : null,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                       ),
                                   ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(color: Colors.grey.shade200),
+                              ),
+                            ),
+                            child: SizedBox(
+                              width: actionWidth,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: _buildActionButtons(user.id, user.data),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildActionButtons(String userId, Map<String, dynamic> data) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (!DirectoryColumns.isSelf(userId, data, currentUserId)) ...[
+          if (callingEnabled) ...[
+            _DirectoryActionButton(
+              icon: Icons.call,
+              color: const Color(0xFF15803D),
+              tooltip: 'Voice Call',
+              onPressed: () => onVoiceCall(userId, data),
+            ),
+            _DirectoryActionButton(
+              icon: Icons.videocam,
+              color: AppTheme.primaryColor,
+              tooltip: 'Video Call',
+              onPressed: () => onVideoCall(userId, data),
+            ),
+          ],
+          if (messagingEnabled && onMessage != null)
+            _DirectoryActionButton(
+              icon: Icons.chat_bubble_outline,
+              color: AppTheme.primaryColor,
+              tooltip: 'Message',
+              onPressed: () => onMessage!(userId, data),
+            ),
+        ],
+        _DirectoryActionButton(
+          icon: Icons.visibility,
+          color: Colors.blue.shade600,
+          tooltip: 'View details',
+          onPressed: () => onView(userId, data),
+        ),
+        if (DirectoryColumns.canEditRow(
+          userId: userId,
+          currentUserId: currentUserId,
+          canEditOthers: canEditOthers,
+        ))
+          _DirectoryActionButton(
+            icon: Icons.edit,
+            color: Colors.green.shade600,
+            tooltip: 'Edit member',
+            onPressed: () => onEdit(userId, data),
+          ),
+      ],
+    );
+  }
+}
+
+class _SyncedHPane extends StatelessWidget {
+  const _SyncedHPane({
+    required this.controller,
+    required this.contentWidth,
+    required this.child,
+  });
+
+  final ScrollController controller;
+  final double contentWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onHorizontalDragUpdate: (details) {
+        if (!controller.hasClients) return;
+        final position = controller.position;
+        if (!position.hasPixels || !position.hasContentDimensions) return;
+        final next = (controller.offset - details.delta.dx).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        controller.jumpTo(next);
+      },
+      child: ClipRect(
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            final offset = controller.hasClients ? controller.offset : 0.0;
+            return OverflowBox(
+              alignment: Alignment.centerLeft,
+              minWidth: contentWidth,
+              maxWidth: contentWidth,
+              child: Transform.translate(
+                offset: Offset(-offset, 0),
+                child: child,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -290,7 +393,9 @@ class DirectoryColumnPickerButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: hiddenCount > 0 ? Colors.blue.shade50 : Colors.grey.shade100,
             borderRadius: BorderRadius.circular(12),
-            border: hiddenCount > 0 ? Border.all(color: Colors.blue.shade300) : null,
+            border: hiddenCount > 0
+                ? Border.all(color: Colors.blue.shade300)
+                : null,
           ),
           child: IconButton(
             icon: Badge(
@@ -298,7 +403,9 @@ class DirectoryColumnPickerButton extends StatelessWidget {
               child: Icon(
                 Icons.view_column_outlined,
                 size: 22,
-                color: hiddenCount > 0 ? Colors.blue.shade700 : Colors.grey.shade700,
+                color: hiddenCount > 0
+                    ? Colors.blue.shade700
+                    : Colors.grey.shade700,
               ),
             ),
             tooltip: 'Columns',
