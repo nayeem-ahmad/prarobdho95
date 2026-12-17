@@ -25,6 +25,7 @@ class DirectoryWebTable extends StatelessWidget {
     this.onColumnResize,
     this.callingEnabled = true,
     this.messagingEnabled = true,
+    this.canEditOthers = false,
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
@@ -44,6 +45,7 @@ class DirectoryWebTable extends StatelessWidget {
   final void Function(String id, double width)? onColumnResize;
   final bool callingEnabled;
   final bool messagingEnabled;
+  final bool canEditOthers;
 
   static const double actionWidth = 220;
 
@@ -236,13 +238,18 @@ class DirectoryWebTable extends StatelessWidget {
                                       onPressed: () =>
                                           onView(user.id, user.data),
                                     ),
-                                    _DirectoryActionButton(
-                                      icon: Icons.edit,
-                                      color: Colors.green.shade600,
-                                      tooltip: 'Edit member',
-                                      onPressed: () =>
-                                          onEdit(user.id, user.data),
-                                    ),
+                                    if (DirectoryColumns.canEditRow(
+                                      userId: user.id,
+                                      currentUserId: currentUserId,
+                                      canEditOthers: canEditOthers,
+                                    ))
+                                      _DirectoryActionButton(
+                                        icon: Icons.edit,
+                                        color: Colors.green.shade600,
+                                        tooltip: 'Edit member',
+                                        onPressed: () =>
+                                            onEdit(user.id, user.data),
+                                      ),
                                   ],
                                 ),
                               ),

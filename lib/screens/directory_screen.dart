@@ -48,7 +48,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   List<String> _districtOptions = [];
   List<String> _bloodGroupOptions = [];
   int _filteredCount = 0; // Track current filtered contact count
-  bool _hasAdminAccess = false;
   bool _isSuperAdmin = false;
   bool _isAdmin = false;
   
@@ -117,12 +116,10 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   Future<void> _checkAdminAccess() async {
-    final isGroupAdmin = await RoleService.isGroupAdmin();
     final isSuperAdmin = await RoleService.isSuperAdmin();
     final isAdmin = await RoleService.isAdmin();
     if (mounted) {
       setState(() {
-        _hasAdminAccess = isGroupAdmin;
         _isSuperAdmin = isSuperAdmin;
         _isAdmin = isAdmin;
       });
@@ -383,6 +380,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                         userData: _selectedUserData!,
                         isEmbedded: true,
                         initialEditing: _selectedUserEditMode,
+                        canEditOthers: _isAdmin || _isSuperAdmin,
                       ),
                     ),
                   ],
@@ -779,6 +777,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                     onSort: _onSort,
                     onColumnResize: _onColumnResize,
                     onView: _selectUser,
+                    canEditOthers: _isAdmin || _isSuperAdmin,
                     onEdit: (userId, userData) =>
                         _selectUser(userId, userData, editMode: true),
                     onVoiceCall: (userId, userData) =>
@@ -1893,8 +1892,8 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 ],
               ),
             ),
-            // Admin menu button
-            if (_hasAdminAccess && !isCurrentUser)
+            // Admin menu: only admin/superAdmin may edit other members.
+            if ((_isAdmin || _isSuperAdmin) && !isCurrentUser)
               _buildAdminMenu(userId, displayName, userData ?? {}),
           ],
         ),

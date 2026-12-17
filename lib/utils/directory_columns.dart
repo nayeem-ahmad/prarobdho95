@@ -199,6 +199,19 @@ class DirectoryColumns {
     return uid.isNotEmpty && uid == currentUserId;
   }
 
+  /// Members may edit their own auth-uid row. Admins (`canEditOthers`) may
+  /// edit any row. Merged CSV duplicates are not treated as self here.
+  static bool canEditRow({
+    required String userId,
+    String? currentUserId,
+    bool canEditOthers = false,
+  }) {
+    if (canEditOthers) return true;
+    return currentUserId != null &&
+        currentUserId.isNotEmpty &&
+        currentUserId == userId;
+  }
+
   static String? photoUrl(Map<String, dynamic> data) {
     final raw = data['photoUrl']?.toString().trim() ?? '';
     return raw.isEmpty ? null : raw;

@@ -357,7 +357,7 @@ void main() {
     expect(find.byTooltip('Voice Call'), findsOneWidget);
     expect(find.byTooltip('Video Call'), findsOneWidget);
     expect(find.byTooltip('View details'), findsOneWidget);
-    expect(find.byTooltip('Edit member'), findsOneWidget);
+    expect(find.byTooltip('Edit member'), findsNothing);
 
     await tester.tap(find.byTooltip('Voice Call'));
     await tester.tap(find.byTooltip('Video Call'));
@@ -524,5 +524,99 @@ void main() {
       width! > DirectoryColumns.all.firstWhere((c) => c.id == 'name').minWidth,
       isTrue,
     );
+  });
+
+  testWidgets('hides Edit member on other rows when viewer cannot edit others', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'other',
+                data: {'displayName': 'Ada'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            currentUserId: 'me',
+            canEditOthers: false,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('View details'), findsOneWidget);
+    expect(find.byTooltip('Edit member'), findsNothing);
+  });
+
+  testWidgets('shows Edit member on the signed-in member row', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'me',
+                data: {'displayName': 'Me'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            currentUserId: 'me',
+            canEditOthers: false,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Edit member'), findsOneWidget);
+  });
+
+  testWidgets('shows Edit member on other rows when viewer can edit others', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (
+                id: 'other',
+                data: {'displayName': 'Ada'},
+              ),
+            ],
+            visibleColumnIds: const {'name'},
+            selectedUserId: null,
+            currentUserId: 'me',
+            canEditOthers: true,
+            horizontalController: controller,
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Edit member'), findsOneWidget);
   });
 }

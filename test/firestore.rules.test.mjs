@@ -107,6 +107,14 @@ test('signed-in member cannot update another member profile', async () => {
   );
 });
 
+test('group admin cannot update another member profile', async () => {
+  await assertFails(
+    groupAdminDb().collection('users').doc('member2').update({
+      displayName: 'Hacked by group admin',
+    }),
+  );
+});
+
 test('admin can list all users', async () => {
   await assertSucceeds(adminDb().collection('users').get());
 });

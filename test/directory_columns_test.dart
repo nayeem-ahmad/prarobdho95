@@ -188,4 +188,39 @@ void main() {
     expect(DirectoryColumns.isSelf('csv_1', {'uid': 'u1'}, 'u1'), isTrue);
     expect(DirectoryColumns.isSelf('u2', {}, 'u1'), isFalse);
   });
+
+  test('members can edit own directory row; only admins can edit others', () {
+    expect(
+      DirectoryColumns.canEditRow(
+        userId: 'u2',
+        currentUserId: 'u1',
+        canEditOthers: false,
+      ),
+      isFalse,
+    );
+    expect(
+      DirectoryColumns.canEditRow(
+        userId: 'u1',
+        currentUserId: 'u1',
+        canEditOthers: false,
+      ),
+      isTrue,
+    );
+    expect(
+      DirectoryColumns.canEditRow(
+        userId: 'u2',
+        currentUserId: 'u1',
+        canEditOthers: true,
+      ),
+      isTrue,
+    );
+    expect(
+      DirectoryColumns.canEditRow(
+        userId: 'csv_1',
+        currentUserId: 'u1',
+        canEditOthers: false,
+      ),
+      isFalse,
+    );
+  });
 }

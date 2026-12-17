@@ -9,6 +9,7 @@ import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
 import '../services/post_service.dart';
 import '../services/calling_service.dart';
+import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
 import '../utils/directory_columns.dart';
@@ -19,6 +20,7 @@ class UserDetailScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
   final bool isEmbedded; // For web master-detail layout
   final bool initialEditing; // Start in edit mode
+  final bool canEditOthers; // Admin/superAdmin may edit this profile
 
   const UserDetailScreen({
     super.key,
@@ -26,6 +28,7 @@ class UserDetailScreen extends StatefulWidget {
     required this.userData,
     this.isEmbedded = false,
     this.initialEditing = false,
+    this.canEditOthers = false,
   });
 
   @override
@@ -37,6 +40,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   bool _isEditing = false;
   bool _isSaving = false;
   bool _isUploadingImage = false;
+  bool _canEditOthers = false;
   
   // Controllers for editable fields
   late TextEditingController _nickNameController;
@@ -67,7 +71,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   void initState() {
     super.initState();
     _initializeControllers();
-    _isEditing = widget.initialEditing;
+    _canEditOthers = widget.canEditOthers;
+    _isEditing = widget.initialEditing && _canEdit;
+    _resolveEditPermission();
   }
 
   void _initializeControllers() {
@@ -176,6 +182,26 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return widget.userId == FirebaseService.currentUser?.uid;
   }
 
+  bool get _canEdit =>
+      _canEditOthers || _isSuperAdmin() || _isCurrentUser();
+
+  Future<void> _resolveEditPermission() async {
+    if (_canEditOthers) return;
+    final isAdmin = await RoleService.isAdmin();
+    final isSuperAdmin = await RoleService.isSuperAdmin();
+    if (!mounted) return;
+    final canEditOthers = isAdmin || isSuperAdmin;
+    if (canEditOthers == _canEditOthers) return;
+    setState(() {
+      _canEditOthers = canEditOthers;
+      if (widget.initialEditing && _canEdit) {
+        _isEditing = true;
+      } else if (!_canEdit) {
+        _isEditing = false;
+      }
+    });
+  }
+
   String _callName() {
     final name = (widget.userData['displayName'] as String?)?.trim() ?? '';
     return name.isEmpty ? 'Member' : name;
@@ -214,6 +240,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   }
 
   Future<void> _pickAndCropImage() async {
+    if (!_canEdit) return;
     try {
       setState(() {
         _isUploadingImage = true;
@@ -294,6 +321,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   }
 
   Future<void> _saveChanges() async {
+    if (!_canEdit) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -379,7 +407,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canEdit = _isSuperAdmin() || _isCurrentUser();
+    final canEdit = _canEdit;
 
     // For embedded mode (web master-detail), don't wrap in Scaffold
     if (widget.isEmbedded) {
@@ -773,8 +801,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   ],
                 ),
 
-                // Save Button (only visible when editing)
-                if (_isEditing) ...[
+                // Save Button (only visible when editing own or admin-editable profile)
+                if (_isEditing && canEdit) ...[
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -885,7 +913,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
-        enabled: _isEditing,
+        enabled: _isEditing && _canEdit,
         maxLines: maxLines,
         keyboardType: keyboardType,
         inputFormatters: inputFormatters,
@@ -908,7 +936,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
-        enabled: _isEditing,
+        enabled: _isEditing && _canEdit,
         readOnly: true,
         onTap: _isEditing ? _selectDate : null,
         decoration: InputDecoration(
@@ -946,7 +974,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           const DropdownMenuItem<String>(value: null, child: Text('Not specified')),
           ...items.map((item) => DropdownMenuItem<String>(value: item, child: Text(item))),
         ],
-        onChanged: _isEditing ? onChanged : null,
+        onChanged: (_isEditing && _canEdit) ? onChanged : null,
         isExpanded: true,
         menuMaxHeight: 360,
       ),
