@@ -62,9 +62,14 @@ class FeedbackService {
     });
   }
 
+  static CollectionReference<Map<String, dynamic>> get _users =>
+      FirebaseService.firestore.collection('users');
+
   static Future<void> toggleUpvote({
     required String feedbackId,
     required String uid,
+    required List<String> currentOpenIds,
+    required int voteLimit,
   }) async {
     final ref = _col.doc(feedbackId);
     final doc = await ref.get();
@@ -72,11 +77,37 @@ class FeedbackService {
       throw 'Feedback not found';
     }
     final item = FeedbackItem.fromDoc(doc);
-    await ref.update({
-      'upvotedBy': item.isUpvotedBy(uid)
+    final voted = item.isUpvotedBy(uid);
+    if (!voted && !item.isOpen) {
+      throw 'This feedback is already done.';
+    }
+    if (!voted && currentOpenIds.length >= voteLimit) {
+      throw FeedbackItem.voteLimitReachedMessage(voteLimit);
+    }
+    final nextIds = voted
+        ? currentOpenIds.where((id) => id != feedbackId).toList()
+        : [...currentOpenIds.where((id) => id != feedbackId), feedbackId];
+    final batch = FirebaseService.firestore.batch();
+    batch.update(ref, {
+      'upvotedBy': voted
           ? FieldValue.arrayRemove([uid])
           : FieldValue.arrayUnion([uid]),
     });
+    batch.update(_users.doc(uid), {'feedbackUpvoteIds': nextIds});
+    await batch.commit();
+  }
+
+  static void _clearVoteId(
+    WriteBatch batch, {
+    required String feedbackId,
+    required List<String> voterUids,
+  }) {
+    for (final voterUid in voterUids) {
+      batch.update(
+        _users.doc(voterUid),
+        {'feedbackUpvoteIds': FieldValue.arrayRemove([feedbackId])},
+      );
+    }
   }
 
   static Future<void> markDone({
@@ -84,12 +115,25 @@ class FeedbackService {
     required String uid,
     required String name,
   }) async {
-    await _col.doc(feedbackId).update({
+    final ref = _col.doc(feedbackId);
+    final doc = await ref.get();
+    if (!doc.exists) {
+      throw 'Feedback not found';
+    }
+    final item = FeedbackItem.fromDoc(doc);
+    final batch = FirebaseService.firestore.batch();
+    batch.update(ref, {
       'status': FeedbackItem.statusTo(FeedbackStatus.done),
       'resolvedAt': FieldValue.serverTimestamp(),
       'resolvedByUid': uid,
       'resolvedByName': name,
     });
+    _clearVoteId(
+      batch,
+      feedbackId: feedbackId,
+      voterUids: item.upvotedBy,
+    );
+    await batch.commit();
   }
 
   static Future<void> addComment({
@@ -114,8 +158,8 @@ class FeedbackService {
   static Future<void> delete(String feedbackId) async {
     final comments = await _col.doc(feedbackId).collection('comments').get();
     final batch = FirebaseService.firestore.batch();
-    for (final doc in comments.docs) {
-      batch.delete(doc.reference);
+    for (final comment in comments.docs) {
+      batch.delete(comment.reference);
     }
     batch.delete(_col.doc(feedbackId));
     await batch.commit();

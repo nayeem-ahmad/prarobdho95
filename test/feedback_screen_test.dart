@@ -40,6 +40,7 @@ Future<void> _pump(
   Future<void> Function(String id)? onMarkDone,
   Future<void> Function(String id, String text)? onAddComment,
   Future<void> Function(String id)? onDelete,
+  int voteLimit = 3,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -49,6 +50,7 @@ Future<void> _pump(
         commentsByFeedbackId: comments,
         currentUserId: currentUserId,
         isAdmin: isAdmin,
+        voteLimit: voteLimit,
         onShare: onShare,
         onToggleUpvote: onToggleUpvote,
         onMarkDone: onMarkDone,
@@ -349,5 +351,98 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(deleted, 's1');
+  });
+
+  testWidgets('header shows open votes used of the limit', (tester) async {
+    await _pump(
+      tester,
+      items: [
+        _item(id: 'a', text: 'One', upvotedBy: const ['u1']),
+        _item(id: 'b', text: 'Two', upvotedBy: const ['u1']),
+        _item(id: 'c', text: 'Three'),
+      ],
+    );
+
+    expect(find.text('2 of 3 votes used'), findsOneWidget);
+  });
+
+  testWidgets('at-cap upvote shows a snackbar and does not call through',
+      (tester) async {
+    String? upvoted;
+    await _pump(
+      tester,
+      items: [
+        _item(id: 'a', text: 'One', upvotedBy: const ['u1']),
+        _item(id: 'b', text: 'Two', upvotedBy: const ['u1']),
+        _item(id: 'c', text: 'Three', upvotedBy: const ['u1']),
+        _item(id: 'd', text: 'Four'),
+      ],
+      onToggleUpvote: (id) async {
+        upvoted = id;
+      },
+    );
+
+    await tester.tap(find.byTooltip('Upvote').last);
+    await tester.pump();
+    expect(upvoted, isNull);
+    expect(
+      find.text("You've used your 3 votes. Remove one to vote for this."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('unvote still works at the cap', (tester) async {
+    String? upvoted;
+    await _pump(
+      tester,
+      items: [
+        _item(id: 'a', text: 'One', upvotedBy: const ['u1']),
+        _item(id: 'b', text: 'Two', upvotedBy: const ['u1']),
+        _item(id: 'c', text: 'Three', upvotedBy: const ['u1']),
+      ],
+      onToggleUpvote: (id) async {
+        upvoted = id;
+      },
+    );
+
+    await tester.tap(find.byTooltip('Upvote').first);
+    await tester.pump();
+    expect(upvoted, 'a');
+  });
+
+  testWidgets('new upvote on Done does not call through', (tester) async {
+    String? upvoted;
+    await _pump(
+      tester,
+      items: [
+        _item(
+          id: 's1',
+          text: 'Already shipped',
+          status: FeedbackStatus.done,
+        ),
+      ],
+      onToggleUpvote: (id) async {
+        upvoted = id;
+      },
+    );
+
+    await tester.tap(find.byTooltip('Upvote'));
+    await tester.pump();
+    expect(upvoted, isNull);
+  });
+
+  testWidgets('over-cap header shows the real count', (tester) async {
+    await _pump(
+      tester,
+      items: [
+        _item(id: 'a', text: 'One', upvotedBy: const ['u1']),
+        _item(id: 'b', text: 'Two', upvotedBy: const ['u1']),
+        _item(id: 'c', text: 'Three', upvotedBy: const ['u1']),
+        _item(id: 'd', text: 'Four', upvotedBy: const ['u1']),
+        _item(id: 'e', text: 'Five', upvotedBy: const ['u1']),
+      ],
+    );
+
+    expect(find.text('5 of 3 votes used'), findsOneWidget);
   });
 }

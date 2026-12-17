@@ -87,6 +87,46 @@ class FeedbackItem {
 
   bool isUpvotedBy(String uid) => upvotedBy.contains(uid);
 
+  static List<String> openUpvoteIds(String uid, Iterable<FeedbackItem> items) {
+    return items
+        .where((item) => item.isOpen && item.isUpvotedBy(uid))
+        .map((item) => item.id)
+        .toList();
+  }
+
+  static bool canAddUpvote({
+    required String uid,
+    required String feedbackId,
+    required Iterable<FeedbackItem> items,
+    required int limit,
+  }) {
+    FeedbackItem? target;
+    for (final item in items) {
+      if (item.id == feedbackId) {
+        target = item;
+        break;
+      }
+    }
+    if (target == null) {
+      return false;
+    }
+    if (target.isUpvotedBy(uid)) {
+      return true;
+    }
+    if (!target.isOpen) {
+      return false;
+    }
+    return openUpvoteIds(uid, items).length < limit;
+  }
+
+  static String votesUsedLabel({required int used, required int limit}) {
+    return '$used of $limit votes used';
+  }
+
+  static String voteLimitReachedMessage(int limit) {
+    return "You've used your $limit votes. Remove one to vote for this.";
+  }
+
   bool canDelete({required String uid, required bool isAdmin}) {
     if (isAdmin) {
       return true;

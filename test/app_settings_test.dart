@@ -11,6 +11,7 @@ void main() {
     expect(settings.twoColumnMinWindowWidth, 1400);
     expect(settings.maxFeedColumns, 2);
     expect(settings.threeColumnMinWindowWidth, 1800);
+    expect(settings.feedbackVoteLimit, 3);
     expect(AppSettings.fromMap({}), equals(settings));
   });
 
@@ -32,6 +33,23 @@ void main() {
     expect(AppSettings.fromMap(settings.toMap()).membersCanPost, isTrue);
     expect(AppSettings.fromMap(settings.toMap()).callingEnabled, isFalse);
     expect(AppSettings.fromMap(settings.toMap()).messagingEnabled, isFalse);
+  });
+
+  test('feedback vote limit defaults to 3 and round-trips', () {
+    expect(AppSettings.fromMap(null).feedbackVoteLimit, 3);
+    expect(
+      AppSettings.fromMap({'feedbackVoteLimit': 5}).feedbackVoteLimit,
+      5,
+    );
+    expect(
+      AppSettings.fromMap({'feedbackVoteLimit': 5}).toMap()['feedbackVoteLimit'],
+      5,
+    );
+  });
+
+  test('feedback vote limit clamps to 1 through 10', () {
+    expect(AppSettings.fromMap({'feedbackVoteLimit': 0}).feedbackVoteLimit, 1);
+    expect(AppSettings.fromMap({'feedbackVoteLimit': 99}).feedbackVoteLimit, 10);
   });
 
   test('clamps side width, max columns, and breakpoints', () {

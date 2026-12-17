@@ -708,16 +708,145 @@ test('member can upvote only their own uid and cannot mark done', async () => {
       sampleSuggestion('member1'),
     );
   });
-  await assertSucceeds(
-    member2Db().collection('suggestions').doc('vote1').update({
-      upvotedBy: ['member2'],
-    }),
-  );
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('vote1'), {
+    upvotedBy: ['member2'],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['vote1'],
+  });
+  await assertSucceeds(batch.commit());
   await assertFails(
     member2Db().collection('suggestions').doc('vote1').update({
       status: 'done',
     }),
   );
+});
+
+test('member cannot upvote without writing feedbackUpvoteIds', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('vote-no-ids').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  await assertFails(
+    member2Db().collection('suggestions').doc('vote-no-ids').update({
+      upvotedBy: ['member2'],
+    }),
+  );
+});
+
+test('member cannot add a fourth open upvote when the limit is 3', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('suggestions').doc('v1').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('v2').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('v3').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('v4').set(
+      sampleSuggestion('member1'),
+    );
+    await db.collection('users').doc('member2').update({
+      feedbackUpvoteIds: ['v1', 'v2', 'v3'],
+    });
+  });
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('v4'), {
+    upvotedBy: ['member2'],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['v1', 'v2', 'v3', 'v4'],
+  });
+  await assertFails(batch.commit());
+});
+
+test('member can unvote when already over the cap', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('suggestions').doc('over1').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('over2').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('over3').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('suggestions').doc('over4').set(
+      sampleSuggestion('member1', { upvotedBy: ['member2'] }),
+    );
+    await db.collection('users').doc('member2').update({
+      feedbackUpvoteIds: ['over1', 'over2', 'over3', 'over4'],
+    });
+  });
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('over4'), {
+    upvotedBy: [],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['over1', 'over2', 'over3'],
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('member cannot add someone else to upvotedBy', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('vote-other').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('vote-other'), {
+    upvotedBy: ['member1'],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['vote-other'],
+  });
+  await assertFails(batch.commit());
+});
+
+test('member cannot add an upvote on a done item', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('suggestions').doc('vote-done').set(
+      sampleSuggestion('member1', { status: 'done' }),
+    );
+  });
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('vote-done'), {
+    upvotedBy: ['member2'],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['vote-done'],
+  });
+  await assertFails(batch.commit());
+});
+
+test('first upvote succeeds when settings doc is missing', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+    await ctx.firestore().collection('suggestions').doc('vote-missing').set(
+      sampleSuggestion('member1'),
+    );
+  });
+  const db = member2Db();
+  const batch = db.batch();
+  batch.update(db.collection('suggestions').doc('vote-missing'), {
+    upvotedBy: ['member2'],
+  });
+  batch.update(db.collection('users').doc('member2'), {
+    feedbackUpvoteIds: ['vote-missing'],
+  });
+  await assertSucceeds(batch.commit());
 });
 
 test('admin can mark a suggestion done; group admin cannot', async () => {

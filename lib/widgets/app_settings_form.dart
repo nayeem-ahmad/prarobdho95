@@ -26,6 +26,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
   late final TextEditingController _sideWidth;
   late final TextEditingController _twoColumnMin;
   late final TextEditingController _threeColumnMin;
+  late final TextEditingController _feedbackVoteLimit;
 
   @override
   void initState() {
@@ -43,6 +44,9 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     _threeColumnMin = TextEditingController(
       text: widget.settings.threeColumnMinWindowWidth.round().toString(),
     );
+    _feedbackVoteLimit = TextEditingController(
+      text: widget.settings.feedbackVoteLimit.toString(),
+    );
   }
 
   @override
@@ -50,6 +54,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     _sideWidth.dispose();
     _twoColumnMin.dispose();
     _threeColumnMin.dispose();
+    _feedbackVoteLimit.dispose();
     super.dispose();
   }
 
@@ -66,6 +71,8 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
         'maxFeedColumns': _maxFeedColumns,
         'threeColumnMinWindowWidth': double.tryParse(_threeColumnMin.text) ??
             widget.settings.threeColumnMinWindowWidth,
+        'feedbackVoteLimit': int.tryParse(_feedbackVoteLimit.text) ??
+            widget.settings.feedbackVoteLimit,
       }),
     );
   }
@@ -98,6 +105,11 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
           value: _membersCanPost,
           activeThumbColor: AppTheme.primaryColor,
           onChanged: (value) => setState(() => _membersCanPost = value),
+        ),
+        _numberField(
+          key: const Key('settings-feedback-vote-limit'),
+          label: 'Feedback votes per member',
+          controller: _feedbackVoteLimit,
         ),
         const SizedBox(height: 16),
         Text(

@@ -212,4 +212,89 @@ void main() {
     FeedbackMarkdown.toggleList(controller);
     expect(controller.text, '- first');
   });
+
+  test('openUpvoteIds counts only open items this member voted', () {
+    final items = [
+      feedback(id: 'a', upvotedBy: const ['u1']),
+      feedback(id: 'b', upvotedBy: const ['u1', 'u2']),
+      feedback(
+        id: 'c',
+        upvotedBy: const ['u1'],
+        status: FeedbackStatus.done,
+      ),
+      feedback(id: 'd', upvotedBy: const ['u2']),
+    ];
+    expect(FeedbackItem.openUpvoteIds('u1', items), ['a', 'b']);
+  });
+
+  test('canAddUpvote allows a third vote and blocks a fourth', () {
+    final items = [
+      feedback(id: 'a', upvotedBy: const ['u1']),
+      feedback(id: 'b', upvotedBy: const ['u1']),
+      feedback(id: 'c'),
+      feedback(id: 'd'),
+    ];
+    expect(
+      FeedbackItem.canAddUpvote(
+        uid: 'u1',
+        feedbackId: 'c',
+        items: items,
+        limit: 3,
+      ),
+      isTrue,
+    );
+    expect(
+      FeedbackItem.canAddUpvote(
+        uid: 'u1',
+        feedbackId: 'd',
+        items: [
+          ...items.take(2),
+          feedback(id: 'c', upvotedBy: const ['u1']),
+          feedback(id: 'd'),
+        ],
+        limit: 3,
+      ),
+      isFalse,
+    );
+  });
+
+  test('canAddUpvote still allows unvote at the cap', () {
+    final items = [
+      feedback(id: 'a', upvotedBy: const ['u1']),
+      feedback(id: 'b', upvotedBy: const ['u1']),
+      feedback(id: 'c', upvotedBy: const ['u1']),
+    ];
+    expect(
+      FeedbackItem.canAddUpvote(
+        uid: 'u1',
+        feedbackId: 'b',
+        items: items,
+        limit: 3,
+      ),
+      isTrue,
+    );
+  });
+
+  test('canAddUpvote rejects a new vote on Done', () {
+    expect(
+      FeedbackItem.canAddUpvote(
+        uid: 'u1',
+        feedbackId: 'done',
+        items: [feedback(id: 'done', status: FeedbackStatus.done)],
+        limit: 3,
+      ),
+      isFalse,
+    );
+  });
+
+  test('vote budget copy uses the live limit', () {
+    expect(
+      FeedbackItem.votesUsedLabel(used: 2, limit: 3),
+      '2 of 3 votes used',
+    );
+    expect(
+      FeedbackItem.voteLimitReachedMessage(3),
+      "You've used your 3 votes. Remove one to vote for this.",
+    );
+  });
 }

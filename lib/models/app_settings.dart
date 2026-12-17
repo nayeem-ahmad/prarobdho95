@@ -4,6 +4,9 @@ class AppSettings {
   static const minSideColumnWidth = 240.0;
   static const maxSideColumnWidth = 480.0;
   static const minBreakpoint = 900.0;
+  static const minFeedbackVoteLimit = 1;
+  static const maxFeedbackVoteLimit = 10;
+  static const defaultFeedbackVoteLimit = 3;
 
   final bool callingEnabled;
   final bool messagingEnabled;
@@ -12,6 +15,7 @@ class AppSettings {
   final double twoColumnMinWindowWidth;
   final int maxFeedColumns;
   final double threeColumnMinWindowWidth;
+  final int feedbackVoteLimit;
 
   const AppSettings({
     this.callingEnabled = true,
@@ -21,6 +25,7 @@ class AppSettings {
     this.twoColumnMinWindowWidth = 1400,
     this.maxFeedColumns = 2,
     this.threeColumnMinWindowWidth = 1800,
+    this.feedbackVoteLimit = defaultFeedbackVoteLimit,
   });
 
   factory AppSettings.fromMap(Map<String, dynamic>? data) {
@@ -43,6 +48,11 @@ class AppSettings {
       twoColumnMinWindowWidth: two,
       maxFeedColumns: _clampInt(_readInt(data?['maxFeedColumns'], 2), 1, 3),
       threeColumnMinWindowWidth: three,
+      feedbackVoteLimit: _clampInt(
+        _readInt(data?['feedbackVoteLimit'], defaultFeedbackVoteLimit),
+        minFeedbackVoteLimit,
+        maxFeedbackVoteLimit,
+      ),
     );
   }
 
@@ -54,6 +64,7 @@ class AppSettings {
         'twoColumnMinWindowWidth': twoColumnMinWindowWidth,
         'maxFeedColumns': maxFeedColumns,
         'threeColumnMinWindowWidth': threeColumnMinWindowWidth,
+        'feedbackVoteLimit': feedbackVoteLimit,
       };
 
   AppSettings copyWith({
@@ -64,6 +75,7 @@ class AppSettings {
     double? twoColumnMinWindowWidth,
     int? maxFeedColumns,
     double? threeColumnMinWindowWidth,
+    int? feedbackVoteLimit,
   }) {
     return AppSettings.fromMap({
       'callingEnabled': callingEnabled ?? this.callingEnabled,
@@ -75,6 +87,7 @@ class AppSettings {
       'maxFeedColumns': maxFeedColumns ?? this.maxFeedColumns,
       'threeColumnMinWindowWidth':
           threeColumnMinWindowWidth ?? this.threeColumnMinWindowWidth,
+      'feedbackVoteLimit': feedbackVoteLimit ?? this.feedbackVoteLimit,
     });
   }
 
@@ -112,7 +125,8 @@ class AppSettings {
         other.sideColumnWidth == sideColumnWidth &&
         other.twoColumnMinWindowWidth == twoColumnMinWindowWidth &&
         other.maxFeedColumns == maxFeedColumns &&
-        other.threeColumnMinWindowWidth == threeColumnMinWindowWidth;
+        other.threeColumnMinWindowWidth == threeColumnMinWindowWidth &&
+        other.feedbackVoteLimit == feedbackVoteLimit;
   }
 
   @override
@@ -124,5 +138,6 @@ class AppSettings {
         twoColumnMinWindowWidth,
         maxFeedColumns,
         threeColumnMinWindowWidth,
+        feedbackVoteLimit,
       );
 }

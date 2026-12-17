@@ -70,6 +70,63 @@ service cloud.firestore {
              || get(settingsPath()).data.messagingEnabled != false;
     }
 
+    function feedbackVoteLimit() {
+      let raw = !exists(settingsPath())
+                || !('feedbackVoteLimit' in get(settingsPath()).data)
+                ? 3
+                : get(settingsPath()).data.feedbackVoteLimit;
+      return raw < 1 ? 1 : (raw > 10 ? 10 : raw);
+    }
+
+    function feedbackUpvoteIdsAfter() {
+      let data = getAfter(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+      return 'feedbackUpvoteIds' in data ? data.feedbackUpvoteIds : [];
+    }
+
+    function ownUidUpvoteChange() {
+      let before = 'upvotedBy' in resource.data ? resource.data.upvotedBy : [];
+      let after = 'upvotedBy' in request.resource.data
+                  ? request.resource.data.upvotedBy
+                  : [];
+      let uid = request.auth.uid;
+      return (after.hasAll(before)
+              && after.size() == before.size() + 1
+              && after.hasAny([uid])
+              && !before.hasAny([uid]))
+          || (before.hasAll(after)
+              && before.size() == after.size() + 1
+              && before.hasAny([uid])
+              && !after.hasAny([uid]));
+    }
+
+    function suggestionIsOpen() {
+      return !('status' in resource.data) || resource.data.status != 'done';
+    }
+
+    function upvoteBudgetHolds(suggestionId) {
+      let before = 'upvotedBy' in resource.data ? resource.data.upvotedBy : [];
+      let after = 'upvotedBy' in request.resource.data
+                  ? request.resource.data.upvotedBy
+                  : [];
+      let ids = feedbackUpvoteIdsAfter();
+      return after.size() > before.size()
+             ? (suggestionIsOpen()
+                && ids.hasAny([suggestionId])
+                && ids.size() <= feedbackVoteLimit())
+             : !ids.hasAny([suggestionId]);
+    }
+
+    function feedbackUpvoteIdsWithinLimit() {
+      return !('feedbackUpvoteIds' in request.resource.data)
+             || request.resource.data.feedbackUpvoteIds.size()
+                <= feedbackVoteLimit()
+             || ('feedbackUpvoteIds' in resource.data
+                 && request.resource.data.feedbackUpvoteIds.size()
+                    < resource.data.feedbackUpvoteIds.size());
+    }
+
     function dmId(a, b) {
       return a < b ? a + '_' + b : b + '_' + a;
     }
@@ -106,6 +163,7 @@ service cloud.firestore {
                     || (isAuthenticated() && request.auth.token.email.lower() == 'nayeem.ahmad@gmail.com')
                     || (isOwner(userId)
                         && sameOptionalField('role')
+                        && feedbackUpvoteIdsWithinLimit()
                         && (
                           sameOptionalField('approvalStatus')
                           || ('approvalStatus' in resource.data
@@ -465,9 +523,13 @@ service cloud.firestore {
 
       allow update: if isApproved() && (
                       isAdmin()
-                      || request.resource.data.diff(resource.data)
-                           .affectedKeys()
-                           .hasOnly(['upvotedBy'])
+                      || (
+                        request.resource.data.diff(resource.data)
+                          .affectedKeys()
+                          .hasOnly(['upvotedBy'])
+                        && ownUidUpvoteChange()
+                        && upvoteBudgetHolds(suggestionId)
+                      )
                     );
 
       allow delete: if isApproved() && (
