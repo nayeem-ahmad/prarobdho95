@@ -31,6 +31,7 @@ class ProfileConstants {
     'Bogura',
     'Brahmanbaria',
     'Chandpur',
+    'Chapai Nawabganj',
     'Chattogram',
     'Chuadanga',
     'Cox\'s Bazar',

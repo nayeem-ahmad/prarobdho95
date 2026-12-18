@@ -100,6 +100,15 @@ void main() {
     expect(ProfileConstants.hallRoomError('20 1'), isNotNull);
   });
 
+  test('districts include all 64 Bangladesh districts', () {
+    expect(ProfileConstants.districts, hasLength(64));
+    expect(ProfileConstants.districts, contains('Chapai Nawabganj'));
+    expect(
+      ProfileConstants.districts,
+      List<String>.from(ProfileConstants.districts)..sort(),
+    );
+  });
+
   test('currentDistrictForSave uses BD districts or free text', () {
     expect(
       ProfileConstants.currentDistrictForSave(
