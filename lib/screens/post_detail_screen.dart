@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
 import '../utils/post_links.dart';
 import '../utils/responsive_utils.dart';
+import '../widgets/activity_card.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 
@@ -195,18 +196,26 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       return const SizedBox.shrink();
     }
 
-    final body = _PostDetailBody(
-      post: post,
-      currentUserUid: _uid,
-      isAdmin: _isAdmin,
-      onClose: _close,
-      onShare: _share,
-      onLike: _handleLike,
-      onComment: _handleComment,
-      onVotePoll: _handleVote,
-      onAddPollOption: _handleAddOption,
-      onClosePoll: _handleClosePoll,
-    );
+    final body = post.isActivity
+        ? ActivityCard(
+            post: post,
+            currentUserUid: _uid,
+            isAdmin: _isAdmin,
+            onLike: _handleLike,
+            onComment: _handleComment,
+          )
+        : _PostDetailBody(
+            post: post,
+            currentUserUid: _uid,
+            isAdmin: _isAdmin,
+            onClose: _close,
+            onShare: _share,
+            onLike: _handleLike,
+            onComment: _handleComment,
+            onVotePoll: _handleVote,
+            onAddPollOption: _handleAddOption,
+            onClosePoll: _handleClosePoll,
+          );
 
     if (isDesktop) {
       return Center(

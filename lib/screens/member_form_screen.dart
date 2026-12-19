@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
-import '../services/post_service.dart';
+import '../services/feed_activity_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
 
@@ -293,14 +293,13 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
             .collection('users')
             .doc(widget.userId)
             .update(memberData);
-        
-        // Create an activity post about the profile update
-        await PostService.createMemberActivityPost(
-          memberUid: widget.userId!,
-          memberName: _displayNameController.text.trim(),
-          memberStudentId: studentId,
-          memberPhotoUrl: widget.userData?['photoUrl'],
-          type: 'updated',
+
+        await FeedActivityService.recordProfileUpdate(
+          uid: widget.userId!,
+          name: _displayNameController.text.trim(),
+          studentId: studentId,
+          before: widget.userData,
+          after: memberData,
         );
         
         if (mounted) {
@@ -332,13 +331,11 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
           newMemberId = docRef.id;
         }
         
-        // Create an activity post about the new member
-        await PostService.createMemberActivityPost(
-          memberUid: newMemberId,
-          memberName: _displayNameController.text.trim(),
-          memberStudentId: studentId,
-          memberPhotoUrl: null,
-          type: 'added',
+        await FeedActivityService.recordJoined(
+          uid: newMemberId,
+          name: _displayNameController.text.trim(),
+          department: FeedActivityService.departmentOf(memberData),
+          studentId: studentId,
         );
         
         if (mounted) {

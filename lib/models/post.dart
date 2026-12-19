@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'feed_activity.dart';
 import 'poll.dart';
 
 /// Tagged member in a post
@@ -43,6 +44,10 @@ class Post {
   final int commentsCount;
   final List<TaggedMember> taggedMembers; // List of tagged members
   final Poll? poll;
+  final String? postType;
+  final String? activityType;
+  final String? linkedMemberUid;
+  final bool hidden;
 
   Post({
     required this.id,
@@ -56,7 +61,26 @@ class Post {
     this.commentsCount = 0,
     this.taggedMembers = const [],
     this.poll,
+    this.postType,
+    this.activityType,
+    this.linkedMemberUid,
+    this.hidden = false,
   });
+
+  bool get isActivity => postType == FeedActivity.postType;
+
+  bool get visibleInFeed => !hidden;
+
+  String? get notifyUid {
+    if (isActivity) {
+      final linked = (linkedMemberUid ?? '').trim();
+      if (linked.isEmpty || linked == FeedActivity.systemAuthorUid) {
+        return null;
+      }
+      return linked;
+    }
+    return authorUid;
+  }
 
   /// Create Post from Firestore document
   factory Post.fromFirestore(DocumentSnapshot doc) {
@@ -80,6 +104,10 @@ class Post {
             ? Map<String, dynamic>.from(data['poll'] as Map)
             : null,
       ),
+      postType: data['postType'] as String?,
+      activityType: data['activityType'] as String?,
+      linkedMemberUid: data['linkedMemberUid'] as String?,
+      hidden: data['hidden'] == true,
     );
   }
 
@@ -96,6 +124,10 @@ class Post {
       'commentsCount': commentsCount,
       'taggedMembers': taggedMembers.map((m) => m.toMap()).toList(),
       if (poll != null) 'poll': poll!.toMap(),
+      if (postType != null) 'postType': postType,
+      if (activityType != null) 'activityType': activityType,
+      if (linkedMemberUid != null) 'linkedMemberUid': linkedMemberUid,
+      if (hidden) 'hidden': true,
     };
   }
 
@@ -147,6 +179,10 @@ class Post {
     int? commentsCount,
     List<TaggedMember>? taggedMembers,
     Poll? poll,
+    String? postType,
+    String? activityType,
+    String? linkedMemberUid,
+    bool? hidden,
   }) {
     return Post(
       id: id ?? this.id,
@@ -160,6 +196,10 @@ class Post {
       commentsCount: commentsCount ?? this.commentsCount,
       taggedMembers: taggedMembers ?? this.taggedMembers,
       poll: poll ?? this.poll,
+      postType: postType ?? this.postType,
+      activityType: activityType ?? this.activityType,
+      linkedMemberUid: linkedMemberUid ?? this.linkedMemberUid,
+      hidden: hidden ?? this.hidden,
     );
   }
 
@@ -186,5 +226,25 @@ class Post {
       final years = (difference.inDays / 365).floor();
       return '$years${years == 1 ? " year" : " years"} ago';
     }
+  }
+}
+
+class FeedPage {
+  const FeedPage({
+    required this.posts,
+    required this.cursorId,
+    required this.hasMore,
+  });
+
+  final List<Post> posts;
+  final String? cursorId;
+  final bool hasMore;
+
+  static FeedPage fromQueried(List<Post> queried, int pageSize) {
+    return FeedPage(
+      posts: queried.where((post) => post.visibleInFeed).toList(),
+      cursorId: queried.isNotEmpty ? queried.last.id : null,
+      hasMore: queried.length >= pageSize,
+    );
   }
 }

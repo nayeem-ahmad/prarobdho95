@@ -5,9 +5,9 @@ import '../constants/profile_constants.dart';
 import '../models/app_notification.dart';
 import '../models/join_request.dart';
 import '../models/membership_access.dart';
+import 'feed_activity_service.dart';
 import 'firebase_service.dart';
 import 'notification_service.dart';
-import 'post_service.dart';
 
 class MembershipService {
   static FirebaseFirestore get _db => FirebaseService.firestore;
@@ -193,12 +193,11 @@ class MembershipService {
     );
 
     try {
-      await PostService.createMemberActivityPost(
-        memberUid: uid,
-        memberName: (name != null && name.isNotEmpty) ? name : 'A member',
-        memberStudentId: studentId,
-        memberPhotoUrl: data['photoUrl'] as String?,
-        type: 'joined',
+      await FeedActivityService.recordJoined(
+        uid: uid,
+        name: (name != null && name.isNotEmpty) ? name : 'A member',
+        department: FeedActivityService.departmentOf(data),
+        studentId: studentId,
       );
     } catch (e) {
       print('Welcome post after approval failed: $e');

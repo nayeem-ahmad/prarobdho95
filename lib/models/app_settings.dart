@@ -7,6 +7,18 @@ class AppSettings {
   static const minFeedbackVoteLimit = 1;
   static const maxFeedbackVoteLimit = 10;
   static const defaultFeedbackVoteLimit = 3;
+  static const minGroupWindowHours = 1;
+  static const maxGroupWindowHours = 48;
+  static const defaultGroupWindowHours = 24;
+  static const minProfileCooldownHours = 1;
+  static const maxProfileCooldownHours = 168;
+  static const defaultProfileCooldownHours = 24;
+  static const minMilestoneTotalStep = 5;
+  static const maxMilestoneTotalStep = 100;
+  static const defaultMilestoneTotalStep = 10;
+  static const minMilestoneDeptStep = 2;
+  static const maxMilestoneDeptStep = 50;
+  static const defaultMilestoneDeptStep = 5;
 
   final bool callingEnabled;
   final bool messagingEnabled;
@@ -16,6 +28,17 @@ class AppSettings {
   final int maxFeedColumns;
   final double threeColumnMinWindowWidth;
   final int feedbackVoteLimit;
+  final bool feedActivityEnabled;
+  final bool activityNewMember;
+  final bool activityPhoto;
+  final bool activityPhotoOnUpdate;
+  final bool activityProfileUpdated;
+  final bool activityMilestones;
+  final bool activityNewMemberGrouped;
+  final int activityGroupWindowHours;
+  final int activityProfileCooldownHours;
+  final int activityMilestoneTotalStep;
+  final int activityMilestoneDeptStep;
 
   const AppSettings({
     this.callingEnabled = true,
@@ -26,6 +49,17 @@ class AppSettings {
     this.maxFeedColumns = 2,
     this.threeColumnMinWindowWidth = 1800,
     this.feedbackVoteLimit = defaultFeedbackVoteLimit,
+    this.feedActivityEnabled = true,
+    this.activityNewMember = true,
+    this.activityPhoto = true,
+    this.activityPhotoOnUpdate = false,
+    this.activityProfileUpdated = false,
+    this.activityMilestones = false,
+    this.activityNewMemberGrouped = false,
+    this.activityGroupWindowHours = defaultGroupWindowHours,
+    this.activityProfileCooldownHours = defaultProfileCooldownHours,
+    this.activityMilestoneTotalStep = defaultMilestoneTotalStep,
+    this.activityMilestoneDeptStep = defaultMilestoneDeptStep,
   });
 
   factory AppSettings.fromMap(Map<String, dynamic>? data) {
@@ -53,6 +87,39 @@ class AppSettings {
         minFeedbackVoteLimit,
         maxFeedbackVoteLimit,
       ),
+      feedActivityEnabled: data?['feedActivityEnabled'] != false,
+      activityNewMember: data?['activityNewMember'] != false,
+      activityPhoto: data?['activityPhoto'] != false,
+      activityPhotoOnUpdate: data?['activityPhotoOnUpdate'] == true,
+      activityProfileUpdated: data?['activityProfileUpdated'] == true,
+      activityMilestones: data?['activityMilestones'] == true,
+      activityNewMemberGrouped: data?['activityNewMemberGrouped'] == true,
+      activityGroupWindowHours: _clampInt(
+        _readInt(data?['activityGroupWindowHours'], defaultGroupWindowHours),
+        minGroupWindowHours,
+        maxGroupWindowHours,
+      ),
+      activityProfileCooldownHours: _clampInt(
+        _readInt(
+          data?['activityProfileCooldownHours'],
+          defaultProfileCooldownHours,
+        ),
+        minProfileCooldownHours,
+        maxProfileCooldownHours,
+      ),
+      activityMilestoneTotalStep: _clampInt(
+        _readInt(
+          data?['activityMilestoneTotalStep'],
+          defaultMilestoneTotalStep,
+        ),
+        minMilestoneTotalStep,
+        maxMilestoneTotalStep,
+      ),
+      activityMilestoneDeptStep: _clampInt(
+        _readInt(data?['activityMilestoneDeptStep'], defaultMilestoneDeptStep),
+        minMilestoneDeptStep,
+        maxMilestoneDeptStep,
+      ),
     );
   }
 
@@ -65,6 +132,17 @@ class AppSettings {
         'maxFeedColumns': maxFeedColumns,
         'threeColumnMinWindowWidth': threeColumnMinWindowWidth,
         'feedbackVoteLimit': feedbackVoteLimit,
+        'feedActivityEnabled': feedActivityEnabled,
+        'activityNewMember': activityNewMember,
+        'activityPhoto': activityPhoto,
+        'activityPhotoOnUpdate': activityPhotoOnUpdate,
+        'activityProfileUpdated': activityProfileUpdated,
+        'activityMilestones': activityMilestones,
+        'activityNewMemberGrouped': activityNewMemberGrouped,
+        'activityGroupWindowHours': activityGroupWindowHours,
+        'activityProfileCooldownHours': activityProfileCooldownHours,
+        'activityMilestoneTotalStep': activityMilestoneTotalStep,
+        'activityMilestoneDeptStep': activityMilestoneDeptStep,
       };
 
   AppSettings copyWith({
@@ -76,6 +154,17 @@ class AppSettings {
     int? maxFeedColumns,
     double? threeColumnMinWindowWidth,
     int? feedbackVoteLimit,
+    bool? feedActivityEnabled,
+    bool? activityNewMember,
+    bool? activityPhoto,
+    bool? activityPhotoOnUpdate,
+    bool? activityProfileUpdated,
+    bool? activityMilestones,
+    bool? activityNewMemberGrouped,
+    int? activityGroupWindowHours,
+    int? activityProfileCooldownHours,
+    int? activityMilestoneTotalStep,
+    int? activityMilestoneDeptStep,
   }) {
     return AppSettings.fromMap({
       'callingEnabled': callingEnabled ?? this.callingEnabled,
@@ -88,6 +177,24 @@ class AppSettings {
       'threeColumnMinWindowWidth':
           threeColumnMinWindowWidth ?? this.threeColumnMinWindowWidth,
       'feedbackVoteLimit': feedbackVoteLimit ?? this.feedbackVoteLimit,
+      'feedActivityEnabled': feedActivityEnabled ?? this.feedActivityEnabled,
+      'activityNewMember': activityNewMember ?? this.activityNewMember,
+      'activityPhoto': activityPhoto ?? this.activityPhoto,
+      'activityPhotoOnUpdate':
+          activityPhotoOnUpdate ?? this.activityPhotoOnUpdate,
+      'activityProfileUpdated':
+          activityProfileUpdated ?? this.activityProfileUpdated,
+      'activityMilestones': activityMilestones ?? this.activityMilestones,
+      'activityNewMemberGrouped':
+          activityNewMemberGrouped ?? this.activityNewMemberGrouped,
+      'activityGroupWindowHours':
+          activityGroupWindowHours ?? this.activityGroupWindowHours,
+      'activityProfileCooldownHours':
+          activityProfileCooldownHours ?? this.activityProfileCooldownHours,
+      'activityMilestoneTotalStep':
+          activityMilestoneTotalStep ?? this.activityMilestoneTotalStep,
+      'activityMilestoneDeptStep':
+          activityMilestoneDeptStep ?? this.activityMilestoneDeptStep,
     });
   }
 
@@ -126,7 +233,18 @@ class AppSettings {
         other.twoColumnMinWindowWidth == twoColumnMinWindowWidth &&
         other.maxFeedColumns == maxFeedColumns &&
         other.threeColumnMinWindowWidth == threeColumnMinWindowWidth &&
-        other.feedbackVoteLimit == feedbackVoteLimit;
+        other.feedbackVoteLimit == feedbackVoteLimit &&
+        other.feedActivityEnabled == feedActivityEnabled &&
+        other.activityNewMember == activityNewMember &&
+        other.activityPhoto == activityPhoto &&
+        other.activityPhotoOnUpdate == activityPhotoOnUpdate &&
+        other.activityProfileUpdated == activityProfileUpdated &&
+        other.activityMilestones == activityMilestones &&
+        other.activityNewMemberGrouped == activityNewMemberGrouped &&
+        other.activityGroupWindowHours == activityGroupWindowHours &&
+        other.activityProfileCooldownHours == activityProfileCooldownHours &&
+        other.activityMilestoneTotalStep == activityMilestoneTotalStep &&
+        other.activityMilestoneDeptStep == activityMilestoneDeptStep;
   }
 
   @override
@@ -139,5 +257,18 @@ class AppSettings {
         maxFeedColumns,
         threeColumnMinWindowWidth,
         feedbackVoteLimit,
+        Object.hash(
+          feedActivityEnabled,
+          activityNewMember,
+          activityPhoto,
+          activityPhotoOnUpdate,
+          activityProfileUpdated,
+          activityMilestones,
+          activityNewMemberGrouped,
+          activityGroupWindowHours,
+          activityProfileCooldownHours,
+          activityMilestoneTotalStep,
+          activityMilestoneDeptStep,
+        ),
       );
 }

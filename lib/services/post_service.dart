@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/post.dart';
 import '../models/poll.dart';
 import '../models/comment.dart';
+import '../models/feed_activity.dart';
 import '../services/firebase_service.dart';
+import '../services/feed_activity_service.dart';
 import '../services/notification_service.dart';
 import '../models/app_notification.dart';
 
@@ -89,11 +91,12 @@ class PostService {
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => Post.fromFirestore(doc))
+            .where((post) => post.visibleInFeed)
             .toList());
   }
 
   /// Get paginated posts (for lazy loading)
-  static Future<List<Post>> getPaginatedPosts({
+  static Future<FeedPage> getPaginatedPosts({
     int limit = 10,
     DocumentSnapshot? lastDocument,
   }) async {
@@ -108,10 +111,11 @@ class PostService {
       }
 
       final snapshot = await query.get();
-      return snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
+      final queried = snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
+      return FeedPage.fromQueried(queried, limit);
     } catch (e) {
       print('❌ Error fetching paginated posts: $e');
-      return [];
+      return const FeedPage(posts: [], cursorId: null, hasMore: false);
     }
   }
 
@@ -197,15 +201,15 @@ class PostService {
         });
         print('👍 Post liked: $postId');
 
-        // Send notification to post author (if not liking own post)
-        if (userUid != postAuthorUid) {
+        final notifyUid = post.notifyUid;
+        if (notifyUid != null && userUid != notifyUid) {
           try {
             await NotificationService.sendNotification(
               title: 'New Like',
               body: '$userName liked your post',
               type: NotificationType.system,
               targetType: NotificationTargetType.individual,
-              targetUserIds: [postAuthorUid],
+              targetUserIds: [notifyUid],
               createdByUid: userUid,
               createdByName: userName,
               actionType: 'view_post',
@@ -256,15 +260,18 @@ class PostService {
 
       print('💬 Comment added to post: $postId');
 
-      // Send notification to post author (if not commenting on own post)
-      if (authorUid != postAuthorUid) {
+      final notifyUid = (postAuthorUid.trim().isEmpty ||
+              postAuthorUid == FeedActivity.systemAuthorUid)
+          ? null
+          : postAuthorUid;
+      if (notifyUid != null && authorUid != notifyUid) {
         try {
           await NotificationService.sendNotification(
             title: 'New Comment',
             body: '$authorName commented on your post',
             type: NotificationType.system,
             targetType: NotificationTargetType.individual,
-            targetUserIds: [postAuthorUid],
+            targetUserIds: [notifyUid],
             createdByUid: authorUid,
             createdByName: authorName,
             actionType: 'view_post',
@@ -432,6 +439,10 @@ class PostService {
     return uids.map((uid) => names[uid] ?? uid).toList();
   }
 
+  static Future<void> hidePost(String postId) {
+    return _postsCollection.doc(postId).update({'hidden': true});
+  }
+
   /// Create an automatic post for member updates or new member join
   /// [type] can be 'updated', 'joined', or 'added'
   static Future<String?> createMemberActivityPost({
@@ -439,58 +450,27 @@ class PostService {
     required String memberName,
     String? memberStudentId,
     String? memberPhotoUrl,
+    String? department,
+    Map<String, dynamic>? before,
+    Map<String, dynamic>? after,
     required String type, // 'updated', 'joined', 'added'
   }) async {
-    try {
-      String postText;
-      final studentIdPart = memberStudentId?.isNotEmpty == true ? ' ($memberStudentId)' : '';
-      
-      switch (type) {
-        case 'joined':
-          postText = '🎉 Welcome! $memberName$studentIdPart just joined Prarobdho 95. Say hello!';
-          break;
-        case 'added':
-          postText = '📢 $memberName$studentIdPart has been added to the directory. Take a look!';
-          break;
-        case 'updated':
-        default:
-          postText = '✨ $memberName$studentIdPart updated their profile. Have a look...';
-          break;
-      }
-
-      final post = Post(
-        id: '',
-        authorUid: 'system',
-        authorName: 'Prarobdho 95 Bot',
-        authorPhotoUrl: null,
-        text: postText,
-        imageUrl: null,
-        createdAt: DateTime.now(),
-        likedBy: [],
-        commentsCount: 0,
-        taggedMembers: [
-          TaggedMember(
-            uid: memberUid,
-            name: memberName,
-            studentId: memberStudentId ?? '',
-          ),
-        ],
+    if (type == 'joined' || type == 'added') {
+      await FeedActivityService.recordJoined(
+        uid: memberUid,
+        name: memberName,
+        department: department,
+        studentId: memberStudentId,
       );
-
-      // Add additional metadata for the post
-      final postData = post.toFirestore();
-      postData['postType'] = 'member_activity'; // Mark as auto-generated
-      postData['activityType'] = type;
-      postData['linkedMemberUid'] = memberUid;
-
-      final docRef = await _postsCollection.add(postData);
-      print('✅ Member activity post created: ${docRef.id} (type: $type)');
-      
-      return docRef.id;
-    } catch (e, stackTrace) {
-      print('❌ Error creating member activity post: $e');
-      print('Stack trace: $stackTrace');
-      return null;
+      return FeedActivity.joinedDocId(memberUid);
     }
+    await FeedActivityService.recordProfileUpdate(
+      uid: memberUid,
+      name: memberName,
+      studentId: memberStudentId,
+      before: before,
+      after: after ?? const {},
+    );
+    return null;
   }
 }

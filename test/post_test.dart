@@ -37,6 +37,85 @@ void main() {
     );
   });
 
+  test('regular posts are visible and not activity', () {
+    final post = postAt(DateTime(2026, 12, 19));
+    expect(post.isActivity, isFalse);
+    expect(post.visibleInFeed, isTrue);
+    expect(post.toFirestore().containsKey('postType'), isFalse);
+    expect(post.toFirestore().containsKey('hidden'), isFalse);
+  });
+
+  test('feed page keeps hasMore when a hidden card is in the queried page', () {
+    Post item(String id, {bool hidden = false}) => Post(
+          id: id,
+          authorUid: 'system',
+          authorName: 'Prarobdho 95',
+          text: 'Hello',
+          createdAt: DateTime(2026, 12, 19),
+          postType: hidden ? 'member_activity' : null,
+          hidden: hidden,
+        );
+    final queried = [
+      for (var i = 0; i < 9; i++) item('p$i'),
+      item('activity_hidden', hidden: true),
+    ];
+    final page = FeedPage.fromQueried(queried, 10);
+    expect(page.posts.length, 9);
+    expect(page.posts.every((post) => post.visibleInFeed), isTrue);
+    expect(page.hasMore, isTrue);
+    expect(page.cursorId, 'activity_hidden');
+  });
+
+  test('activity notify uid is the linked member, not system', () {
+    final joined = Post(
+      id: 'activity_joined_u1',
+      authorUid: 'system',
+      authorName: 'Prarobdho 95',
+      text: 'Welcome Nayeem to Prarobdho 95!',
+      createdAt: DateTime(2026, 12, 19),
+      postType: 'member_activity',
+      activityType: 'joined',
+      linkedMemberUid: 'u1',
+    );
+    expect(joined.notifyUid, 'u1');
+    expect(postAt(DateTime(2026, 12, 19)).notifyUid, 'u1');
+    final milestone = Post(
+      id: 'activity_milestone_total_10',
+      authorUid: 'system',
+      authorName: 'Prarobdho 95',
+      text: 'Prarobdho 95 just reached 10 members!',
+      createdAt: DateTime(2026, 12, 19),
+      postType: 'member_activity',
+      activityType: 'milestone',
+      linkedMemberUid: '',
+    );
+    expect(milestone.notifyUid, isNull);
+  });
+
+  test('member_activity hidden post is activity and hidden from feed', () {
+    final post = Post(
+      id: 'activity_joined_u1',
+      authorUid: 'system',
+      authorName: 'Prarobdho 95',
+      text: 'Welcome Nayeem (EEE) to Prarobdho 95!',
+      createdAt: DateTime(2026, 12, 19),
+      postType: 'member_activity',
+      activityType: 'joined',
+      linkedMemberUid: 'u1',
+      hidden: true,
+    );
+    expect(post.isActivity, isTrue);
+    expect(post.visibleInFeed, isFalse);
+    expect(post.toFirestore()['postType'], 'member_activity');
+    expect(post.toFirestore()['activityType'], 'joined');
+    expect(post.toFirestore()['linkedMemberUid'], 'u1');
+    expect(post.toFirestore()['hidden'], isTrue);
+    expect(
+      post.copyWith(hidden: false).visibleInFeed,
+      isTrue,
+    );
+  });
+
   test('shouldSendTagNotifications is false for future createdAt', () {
     final now = DateTime(2026, 12, 14, 12, 0);
     expect(PostService.shouldSendTagNotifications(now, now: now), isTrue);

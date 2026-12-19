@@ -22,11 +22,22 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
   late bool _callingEnabled;
   late bool _messagingEnabled;
   late bool _membersCanPost;
+  late bool _feedActivityEnabled;
+  late bool _activityNewMember;
+  late bool _activityPhoto;
+  late bool _activityPhotoOnUpdate;
+  late bool _activityProfileUpdated;
+  late bool _activityMilestones;
+  late bool _activityNewMemberGrouped;
   late int _maxFeedColumns;
   late final TextEditingController _sideWidth;
   late final TextEditingController _twoColumnMin;
   late final TextEditingController _threeColumnMin;
   late final TextEditingController _feedbackVoteLimit;
+  late final TextEditingController _groupWindow;
+  late final TextEditingController _cooldownHours;
+  late final TextEditingController _milestoneTotal;
+  late final TextEditingController _milestoneDept;
 
   @override
   void initState() {
@@ -34,6 +45,13 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     _callingEnabled = widget.settings.callingEnabled;
     _messagingEnabled = widget.settings.messagingEnabled;
     _membersCanPost = widget.settings.membersCanPost;
+    _feedActivityEnabled = widget.settings.feedActivityEnabled;
+    _activityNewMember = widget.settings.activityNewMember;
+    _activityPhoto = widget.settings.activityPhoto;
+    _activityPhotoOnUpdate = widget.settings.activityPhotoOnUpdate;
+    _activityProfileUpdated = widget.settings.activityProfileUpdated;
+    _activityMilestones = widget.settings.activityMilestones;
+    _activityNewMemberGrouped = widget.settings.activityNewMemberGrouped;
     _maxFeedColumns = widget.settings.maxFeedColumns;
     _sideWidth = TextEditingController(
       text: widget.settings.sideColumnWidth.round().toString(),
@@ -47,6 +65,18 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     _feedbackVoteLimit = TextEditingController(
       text: widget.settings.feedbackVoteLimit.toString(),
     );
+    _groupWindow = TextEditingController(
+      text: widget.settings.activityGroupWindowHours.toString(),
+    );
+    _cooldownHours = TextEditingController(
+      text: widget.settings.activityProfileCooldownHours.toString(),
+    );
+    _milestoneTotal = TextEditingController(
+      text: widget.settings.activityMilestoneTotalStep.toString(),
+    );
+    _milestoneDept = TextEditingController(
+      text: widget.settings.activityMilestoneDeptStep.toString(),
+    );
   }
 
   @override
@@ -55,6 +85,10 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     _twoColumnMin.dispose();
     _threeColumnMin.dispose();
     _feedbackVoteLimit.dispose();
+    _groupWindow.dispose();
+    _cooldownHours.dispose();
+    _milestoneTotal.dispose();
+    _milestoneDept.dispose();
     super.dispose();
   }
 
@@ -73,6 +107,21 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
             widget.settings.threeColumnMinWindowWidth,
         'feedbackVoteLimit': int.tryParse(_feedbackVoteLimit.text) ??
             widget.settings.feedbackVoteLimit,
+        'feedActivityEnabled': _feedActivityEnabled,
+        'activityNewMember': _activityNewMember,
+        'activityPhoto': _activityPhoto,
+        'activityPhotoOnUpdate': _activityPhotoOnUpdate,
+        'activityProfileUpdated': _activityProfileUpdated,
+        'activityMilestones': _activityMilestones,
+        'activityNewMemberGrouped': _activityNewMemberGrouped,
+        'activityGroupWindowHours': int.tryParse(_groupWindow.text) ??
+            widget.settings.activityGroupWindowHours,
+        'activityProfileCooldownHours': int.tryParse(_cooldownHours.text) ??
+            widget.settings.activityProfileCooldownHours,
+        'activityMilestoneTotalStep': int.tryParse(_milestoneTotal.text) ??
+            widget.settings.activityMilestoneTotalStep,
+        'activityMilestoneDeptStep': int.tryParse(_milestoneDept.text) ??
+            widget.settings.activityMilestoneDeptStep,
       }),
     );
   }
@@ -81,6 +130,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      cacheExtent: 4000,
       children: [
         SwitchListTile(
           key: const Key('settings-calling'),
@@ -111,6 +161,98 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
           label: 'Feedback votes per member',
           controller: _feedbackVoteLimit,
         ),
+        const SizedBox(height: 16),
+        Text(
+          'Feed activity',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primaryColor,
+              ),
+        ),
+        SwitchListTile(
+          key: const Key('settings-feed-activity'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Auto activity updates'),
+          value: _feedActivityEnabled,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _feedActivityEnabled = value),
+        ),
+        SwitchListTile(
+          key: const Key('settings-activity-joined'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('New member joined'),
+          value: _activityNewMember,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _activityNewMember = value),
+        ),
+        SwitchListTile(
+          key: const Key('settings-activity-joined-grouped'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Group new member cards'),
+          value: _activityNewMemberGrouped,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) =>
+              setState(() => _activityNewMemberGrouped = value),
+        ),
+        if (_activityNewMemberGrouped)
+          _numberField(
+            key: const Key('settings-activity-group-window'),
+            label: 'Group window (hours)',
+            controller: _groupWindow,
+          ),
+        SwitchListTile(
+          key: const Key('settings-activity-photo'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Profile photo added'),
+          value: _activityPhoto,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _activityPhoto = value),
+        ),
+        if (_activityPhoto)
+          SwitchListTile(
+            key: const Key('settings-activity-photo-on-update'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Also on photo update'),
+            value: _activityPhotoOnUpdate,
+            activeThumbColor: AppTheme.primaryColor,
+            onChanged: (value) =>
+                setState(() => _activityPhotoOnUpdate = value),
+          ),
+        SwitchListTile(
+          key: const Key('settings-activity-updated'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Profile updated'),
+          value: _activityProfileUpdated,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) =>
+              setState(() => _activityProfileUpdated = value),
+        ),
+        if (_activityProfileUpdated)
+          _numberField(
+            key: const Key('settings-activity-cooldown'),
+            label: 'Cooldown (hours)',
+            controller: _cooldownHours,
+          ),
+        SwitchListTile(
+          key: const Key('settings-activity-milestones'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Member milestones'),
+          value: _activityMilestones,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _activityMilestones = value),
+        ),
+        if (_activityMilestones) ...[
+          _numberField(
+            key: const Key('settings-activity-milestone-total'),
+            label: 'Total members every',
+            controller: _milestoneTotal,
+          ),
+          _numberField(
+            key: const Key('settings-activity-milestone-dept'),
+            label: 'Department members every',
+            controller: _milestoneDept,
+          ),
+        ],
         const SizedBox(height: 16),
         Text(
           'Home columns',

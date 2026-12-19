@@ -78,6 +78,41 @@ service cloud.firestore {
       return raw < 1 ? 1 : (raw > 10 ? 10 : raw);
     }
 
+    function feedActivityEnabled() {
+      return !exists(settingsPath())
+             || !('feedActivityEnabled' in get(settingsPath()).data)
+             || get(settingsPath()).data.feedActivityEnabled != false;
+    }
+
+    function activityJoinedOn() {
+      return !exists(settingsPath())
+             || !('activityNewMember' in get(settingsPath()).data)
+             || get(settingsPath()).data.activityNewMember != false;
+    }
+
+    function activityPhotoOn() {
+      return !exists(settingsPath())
+             || !('activityPhoto' in get(settingsPath()).data)
+             || get(settingsPath()).data.activityPhoto != false;
+    }
+
+    function activityUpdatedOn() {
+      return exists(settingsPath())
+             && get(settingsPath()).data.activityProfileUpdated == true;
+    }
+
+    function activityMilestonesOn() {
+      return exists(settingsPath())
+             && get(settingsPath()).data.activityMilestones == true;
+    }
+
+    function activityTypeAllowed() {
+      return (request.resource.data.activityType == 'joined' && activityJoinedOn())
+             || (request.resource.data.activityType == 'photo' && activityPhotoOn())
+             || (request.resource.data.activityType == 'updated' && activityUpdatedOn())
+             || (request.resource.data.activityType == 'milestone' && activityMilestonesOn());
+    }
+
     function feedbackUpvoteIdsAfter() {
       let data = getAfter(
         /databases/$(database)/documents/users/$(request.auth.uid)
@@ -238,29 +273,77 @@ service cloud.firestore {
                    || resource.data.poll.allowAddOptions == true);
       }
 
+      function activityIdMatches() {
+        let uid = request.resource.data.linkedMemberUid;
+        let type = request.resource.data.activityType;
+        return uid is string
+               && (
+                 (type == 'photo'
+                  && (postId == 'activity_photo_' + uid
+                      || postId.matches('^activity_photo_' + uid + '_[0-9]+$')))
+                 || (type == 'updated'
+                     && postId.matches('^activity_updated_' + uid + '_[0-9]+$'))
+                 || (type == 'joined'
+                     && (postId == 'activity_joined_' + uid
+                         || postId.matches('^activity_joined_group_[0-9]+$')))
+                 || (type == 'milestone'
+                     && (postId.matches('^activity_milestone_total_[0-9]+$')
+                         || postId.matches('^activity_milestone_.+_[0-9]+$')))
+               );
+      }
+
+      function isActivityCreate() {
+        return isApproved()
+               && feedActivityEnabled()
+               && activityTypeAllowed()
+               && activityIdMatches()
+               && request.resource.data.authorUid == 'system'
+               && request.resource.data.postType == 'member_activity'
+               && request.resource.data.activityType in ['joined', 'photo', 'updated', 'milestone']
+               && request.resource.data.likedBy.size() == 0
+               && request.resource.data.commentsCount == 0
+               && !('poll' in request.resource.data)
+               && (!('imageUrl' in request.resource.data)
+                   || request.resource.data.imageUrl == null)
+               && willBeLive()
+               && (
+                 (request.resource.data.activityType in ['photo', 'updated']
+                  && request.resource.data.linkedMemberUid is string
+                  && (request.resource.data.linkedMemberUid == request.auth.uid
+                      || isAdmin()))
+                 || (isAdmin()
+                     && request.resource.data.activityType in ['joined', 'milestone'])
+               );
+      }
+
       // Members read live posts; admins can also read scheduled (future) posts
       allow read: if isApproved() && (isLivePost() || isAdmin());
       
       // Group admins always create their own posts. Approved members may when
       // siteContent/settings.membersCanPost is true. Only admins may schedule.
-      allow create: if (isGroupAdmin() || (isApproved() && membersCanPost())) &&
+      // Activity cards: system authorUid, postType member_activity, settings on.
+      allow create: if ((isGroupAdmin() || (isApproved() && membersCanPost())) &&
                      request.auth.uid == request.resource.data.authorUid &&
-                     (willBeLive() || isAdmin());
+                     (willBeLive() || isAdmin()))
+                     || isActivityCreate();
       
       // Admins can update any post (including createdAt).
       // Authors can update their own posts but cannot change createdAt.
-      // Members can update likedBy only, or vote/add-option on a live open poll.
+      // Members can update likedBy only, commentsCount only, or vote/add-option
+      // on a live open poll.
       allow update: if isApproved() &&
                      (isAdmin() ||
                       (isLivePost() &&
                        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy']) ||
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount']) ||
                         isPollMemberUpdate() ||
                         (request.auth.uid == resource.data.authorUid &&
                          request.resource.data.createdAt == resource.data.createdAt))));
       
-      // Users can only delete their own posts
-      allow delete: if isApproved() && 
-                     request.auth.uid == resource.data.authorUid;
+      // Authors delete their own posts. Admins may delete activity cards.
+      allow delete: if isApproved() &&
+                     (request.auth.uid == resource.data.authorUid
+                      || (isAdmin() && resource.data.postType == 'member_activity'));
       
       // Comments subcollection
       match /comments/{commentId} {

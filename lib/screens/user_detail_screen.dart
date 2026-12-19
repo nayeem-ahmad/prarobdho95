@@ -7,7 +7,7 @@ import '../models/app_settings.dart';
 import '../services/app_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
-import '../services/post_service.dart';
+import '../services/feed_activity_service.dart';
 import '../services/calling_service.dart';
 import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
@@ -65,11 +65,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   String? _selectedDepartment;
   String? _selectedHall;
   String? _selectedPoloSize;
+  late Map<String, dynamic> _loadedProfile;
   String? _currentPhotoUrl;
 
   @override
   void initState() {
     super.initState();
+    _loadedProfile = Map<String, dynamic>.from(widget.userData);
     _initializeControllers();
     _canEditOthers = widget.canEditOthers;
     _isEditing = widget.initialEditing && _canEdit;
@@ -368,14 +370,16 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 
       await FirebaseService.updateUserProfile(uid: widget.userId, data: updates);
 
-      // Create an activity post about the profile update
-      await PostService.createMemberActivityPost(
-        memberUid: widget.userId,
-        memberName: widget.userData['displayName'] ?? widget.userData['name'] ?? 'A member',
-        memberStudentId: studentId,
-        memberPhotoUrl: _currentPhotoUrl ?? widget.userData['photoUrl'],
-        type: 'updated',
+      await FeedActivityService.recordProfileUpdate(
+        uid: widget.userId,
+        name: widget.userData['displayName'] ??
+            widget.userData['name'] ??
+            'A member',
+        studentId: studentId,
+        before: _loadedProfile,
+        after: updates,
       );
+      _loadedProfile = {..._loadedProfile, ...updates};
 
       setState(() {
         _isSaving = false;

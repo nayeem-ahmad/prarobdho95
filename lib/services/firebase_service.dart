@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:typed_data';
 import '../models/membership_access.dart';
 import 'cloudinary_service.dart';
+import 'feed_activity_service.dart';
 import 'membership_service.dart';
 
 /// Firebase service to handle authentication, database, and messaging
@@ -275,8 +276,23 @@ class FirebaseService {
         fileName: '$uid.jpg',
       );
 
+      final previous = await _firestore.collection('users').doc(uid).get();
+      final beforeUrl = previous.data()?['photoUrl'] as String?;
+      final displayName = (previous.data()?['displayName'] as String?) ??
+          (previous.data()?['name'] as String?) ??
+          '';
+      final studentId = previous.data()?['studentId'] as String?;
+
       await updateUserProfile(uid: uid, data: {'photoUrl': downloadUrl});
       await _auth.currentUser?.updatePhotoURL(downloadUrl);
+
+      await FeedActivityService.recordPhoto(
+        uid: uid,
+        name: displayName,
+        studentId: studentId,
+        beforeUrl: beforeUrl,
+        afterUrl: downloadUrl,
+      );
 
       return downloadUrl;
     } catch (e) {

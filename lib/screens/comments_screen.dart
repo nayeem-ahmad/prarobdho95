@@ -336,7 +336,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
         authorUid: _currentUser.uid,
         authorName: _currentUser.displayName ?? 'User',
         authorPhotoUrl: _currentUser.photoURL,
-        postAuthorUid: widget.post.authorUid,
+        postAuthorUid: widget.post.notifyUid ?? '',
         postAuthorName: widget.post.authorName,
       );
 

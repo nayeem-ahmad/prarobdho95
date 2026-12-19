@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
 import '../utils/home_feed_layout.dart';
 import '../utils/post_links.dart';
+import '../widgets/activity_card.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
@@ -79,19 +80,19 @@ class UpdatesScreenState extends State<UpdatesScreen> {
       final scheduledFuture = _isAdmin
           ? PostService.getScheduledPosts()
           : Future.value(<Post>[]);
-      final posts = await postsFuture;
+      final page = await postsFuture;
       final scheduled = await scheduledFuture;
 
       if (mounted) {
         setState(() {
           _posts
             ..clear()
-            ..addAll(posts);
+            ..addAll(page.posts);
           _scheduledPosts
             ..clear()
             ..addAll(scheduled);
-          _hasMore = posts.length >= _pageSize;
-          _lastPostId = posts.isNotEmpty ? posts.last.id : null;
+          _hasMore = page.hasMore;
+          _lastPostId = page.cursorId;
           _isLoading = false;
           _isInitialLoad = false;
         });
@@ -126,16 +127,16 @@ class UpdatesScreenState extends State<UpdatesScreen> {
         return;
       }
 
-      final posts = await PostService.getPaginatedPosts(
+      final page = await PostService.getPaginatedPosts(
         limit: _pageSize,
         lastDocument: lastDoc,
       );
 
       if (mounted) {
         setState(() {
-          _posts.addAll(posts);
-          _hasMore = posts.length >= _pageSize;
-          _lastPostId = posts.isNotEmpty ? posts.last.id : _lastPostId;
+          _posts.addAll(page.posts);
+          _hasMore = page.hasMore;
+          _lastPostId = page.cursorId ?? _lastPostId;
           _isLoading = false;
         });
       }
@@ -214,20 +215,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
                   columns: crossAxisCount,
                   children: [
                     for (final post in _posts)
-                      DesktopPostCard(
-                        post: post,
-                        currentUserUid: _currentUser?.uid ?? '',
-                        isAdmin: _isAdmin,
-                        onLike: () => _handleLike(post),
-                        onComment: () => _handleComment(post),
-                        onEdit: () => _handleEdit(post),
-                        onDelete: () => _handleDelete(post),
-                        onVotePoll: (optionId) =>
-                            _handleVotePoll(post, optionId),
-                        onAddPollOption: (text) =>
-                            _handleAddPollOption(post, text),
-                        onClosePoll: () => _handleClosePoll(post),
-                      ),
+                      _liveFeedCard(post, desktop: true),
                   ],
                 ),
               ),
@@ -235,19 +223,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
           else
             SliverList(
               delegate: SliverChildBuilderDelegate((context, index) {
-                final post = _posts[index];
-                return _PostCard(
-                  post: post,
-                  currentUserUid: _currentUser?.uid ?? '',
-                  isAdmin: _isAdmin,
-                  onLike: () => _handleLike(post),
-                  onComment: () => _handleComment(post),
-                  onEdit: () => _handleEdit(post),
-                  onDelete: () => _handleDelete(post),
-                  onVotePoll: (optionId) => _handleVotePoll(post, optionId),
-                  onAddPollOption: (text) => _handleAddPollOption(post, text),
-                  onClosePoll: () => _handleClosePoll(post),
-                );
+                return _liveFeedCard(_posts[index], desktop: false);
               }, childCount: _posts.length),
             ),
           if (_hasMore)
@@ -396,6 +372,117 @@ class UpdatesScreenState extends State<UpdatesScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Could not close poll: $e')));
+      }
+    }
+  }
+
+  Widget _liveFeedCard(Post post, {required bool desktop}) {
+    if (!post.visibleInFeed) return const SizedBox.shrink();
+    if (post.isActivity) {
+      return ActivityCard(
+        post: post,
+        currentUserUid: _currentUser?.uid ?? '',
+        isAdmin: _isAdmin,
+        onLike: () => _handleLike(post),
+        onComment: () => _handleComment(post),
+        onHide: _isAdmin ? () => _handleHide(post) : null,
+        onDelete: _isAdmin ? () => _handleDelete(post) : null,
+        onOpenMember: _openActivityMember,
+      );
+    }
+    if (desktop) {
+      return DesktopPostCard(
+        post: post,
+        currentUserUid: _currentUser?.uid ?? '',
+        isAdmin: _isAdmin,
+        onLike: () => _handleLike(post),
+        onComment: () => _handleComment(post),
+        onEdit: () => _handleEdit(post),
+        onDelete: () => _handleDelete(post),
+        onVotePoll: (optionId) => _handleVotePoll(post, optionId),
+        onAddPollOption: (text) => _handleAddPollOption(post, text),
+        onClosePoll: () => _handleClosePoll(post),
+      );
+    }
+    return _PostCard(
+      post: post,
+      currentUserUid: _currentUser?.uid ?? '',
+      isAdmin: _isAdmin,
+      onLike: () => _handleLike(post),
+      onComment: () => _handleComment(post),
+      onEdit: () => _handleEdit(post),
+      onDelete: () => _handleDelete(post),
+      onVotePoll: (optionId) => _handleVotePoll(post, optionId),
+      onAddPollOption: (text) => _handleAddPollOption(post, text),
+      onClosePoll: () => _handleClosePoll(post),
+    );
+  }
+
+  Future<void> _handleHide(Post post) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hide activity'),
+        content: const Text('Hide this activity from the Home feed?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hide'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await PostService.hidePost(post.id);
+      if (mounted) {
+        setState(() {
+          _posts.removeWhere((item) => item.id == post.id);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openActivityMember(String memberUid) async {
+    try {
+      final doc = await FirebaseService.firestore
+          .collection('users')
+          .doc(memberUid)
+          .get();
+      if (!doc.exists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Member profile not found')),
+          );
+        }
+        return;
+      }
+      final userData = Map<String, dynamic>.from(doc.data()!);
+      userData['name'] =
+          userData['displayName'] ?? userData['name'] ?? 'Unknown';
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) =>
+                UserDetailScreen(userId: memberUid, userData: userData),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading profile: $e')),
+        );
       }
     }
   }

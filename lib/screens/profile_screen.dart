@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../services/firebase_service.dart';
-import '../services/post_service.dart';
+import '../services/feed_activity_service.dart';
 import '../constants/profile_constants.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -52,6 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isSaving = false;
   bool _isUploadingImage = false;
   String? _currentPhotoUrl;
+  Map<String, dynamic>? _loadedProfile;
 
   @override
   void initState() {
@@ -139,6 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             
             // Use custom photo if available, otherwise Google photo
             _currentPhotoUrl = data['photoUrl'] ?? user.photoURL;
+            _loadedProfile = Map<String, dynamic>.from(data);
             _isLoading = false;
           });
         } else {
@@ -351,54 +353,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final user = FirebaseService.currentUser;
       if (user != null) {
+        final after = {
+          // Personal Information
+          'nickName': _nickNameController.text.trim(),
+          'dateOfBirth': _dobController.text.trim(),
+          'bloodGroup': _selectedBloodGroup,
+          'homeDistrict': _selectedHomeDistrict,
+          
+          // Contact Information
+          'phoneNumber': _phoneController.text.trim(),
+          'altPhoneNumber': _altPhoneController.text.trim(),
+          'address': _addressController.text.trim(),
+          'currentDistrict': ProfileConstants.currentDistrictForSave(
+                country: _selectedCountry,
+                selectedDistrict: _selectedCurrentDistrict,
+                freeTextDistrict: _currentDistrictController.text,
+              ) ??
+              '',
+          'country': ProfileConstants.countryOrDefault(_selectedCountry),
+          'residentialArea': _residentialAreaController.text.trim(),
+          
+          // Academic Information
+          'studentId': _studentIdController.text.trim(),
+          'department': _selectedDepartment ?? '',
+          'hallName': _selectedHall ?? '',
+          'hallRoom': _hallRoomController.text.trim(),
+          
+          // Professional Information
+          'profession': _professionController.text.trim(),
+          'professionalDetails': _professionalDetailsController.text.trim(),
+          'company': _companyController.text.trim(),
+          'workLocation': _workLocationController.text.trim(),
+          
+          // Additional
+          'poloSize': _selectedPoloSize,
+          'linkedIn': _linkedInController.text.trim(),
+        };
         await FirebaseService.updateUserProfile(
           uid: user.uid,
-          data: {
-            // Personal Information
-            'nickName': _nickNameController.text.trim(),
-            'dateOfBirth': _dobController.text.trim(),
-            'bloodGroup': _selectedBloodGroup,
-            'homeDistrict': _selectedHomeDistrict,
-            
-            // Contact Information
-            'phoneNumber': _phoneController.text.trim(),
-            'altPhoneNumber': _altPhoneController.text.trim(),
-            'address': _addressController.text.trim(),
-            'currentDistrict': ProfileConstants.currentDistrictForSave(
-                  country: _selectedCountry,
-                  selectedDistrict: _selectedCurrentDistrict,
-                  freeTextDistrict: _currentDistrictController.text,
-                ) ??
-                '',
-            'country': ProfileConstants.countryOrDefault(_selectedCountry),
-            'residentialArea': _residentialAreaController.text.trim(),
-            
-            // Academic Information
-            'studentId': _studentIdController.text.trim(),
-            'department': _selectedDepartment ?? '',
-            'hallName': _selectedHall ?? '',
-            'hallRoom': _hallRoomController.text.trim(),
-            
-            // Professional Information
-            'profession': _professionController.text.trim(),
-            'professionalDetails': _professionalDetailsController.text.trim(),
-            'company': _companyController.text.trim(),
-            'workLocation': _workLocationController.text.trim(),
-            
-            // Additional
-            'poloSize': _selectedPoloSize,
-            'linkedIn': _linkedInController.text.trim(),
-          },
+          data: after,
         );
 
-        // Create an activity post about the profile update
-        await PostService.createMemberActivityPost(
-          memberUid: user.uid,
-          memberName: user.displayName ?? 'A member',
-          memberStudentId: _studentIdController.text.trim(),
-          memberPhotoUrl: user.photoURL,
-          type: 'updated',
+        await FeedActivityService.recordProfileUpdate(
+          uid: user.uid,
+          name: user.displayName ??
+              (_loadedProfile?['displayName'] as String?) ??
+              'A member',
+          studentId: _studentIdController.text.trim(),
+          before: _loadedProfile,
+          after: after,
         );
+        _loadedProfile = {...?_loadedProfile, ...after};
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

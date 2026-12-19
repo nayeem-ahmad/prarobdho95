@@ -12,6 +12,17 @@ void main() {
     expect(settings.maxFeedColumns, 2);
     expect(settings.threeColumnMinWindowWidth, 1800);
     expect(settings.feedbackVoteLimit, 3);
+    expect(settings.feedActivityEnabled, isTrue);
+    expect(settings.activityNewMember, isTrue);
+    expect(settings.activityPhoto, isTrue);
+    expect(settings.activityPhotoOnUpdate, isFalse);
+    expect(settings.activityProfileUpdated, isFalse);
+    expect(settings.activityMilestones, isFalse);
+    expect(settings.activityNewMemberGrouped, isFalse);
+    expect(settings.activityGroupWindowHours, 24);
+    expect(settings.activityProfileCooldownHours, 24);
+    expect(settings.activityMilestoneTotalStep, 10);
+    expect(settings.activityMilestoneDeptStep, 5);
     expect(AppSettings.fromMap({}), equals(settings));
   });
 
@@ -50,6 +61,59 @@ void main() {
   test('feedback vote limit clamps to 1 through 10', () {
     expect(AppSettings.fromMap({'feedbackVoteLimit': 0}).feedbackVoteLimit, 1);
     expect(AppSettings.fromMap({'feedbackVoteLimit': 99}).feedbackVoteLimit, 10);
+  });
+
+  test('feed activity flags round-trip and clamp', () {
+    final settings = AppSettings.fromMap({
+      'feedActivityEnabled': false,
+      'activityNewMember': false,
+      'activityPhoto': false,
+      'activityPhotoOnUpdate': true,
+      'activityProfileUpdated': true,
+      'activityMilestones': true,
+      'activityNewMemberGrouped': true,
+      'activityGroupWindowHours': 6,
+      'activityProfileCooldownHours': 12,
+      'activityMilestoneTotalStep': 20,
+      'activityMilestoneDeptStep': 8,
+    });
+    expect(settings.feedActivityEnabled, isFalse);
+    expect(settings.activityNewMemberGrouped, isTrue);
+    expect(settings.activityProfileCooldownHours, 12);
+    expect(
+      AppSettings.fromMap(settings.toMap()).activityMilestones,
+      isTrue,
+    );
+    expect(
+      AppSettings.fromMap({'activityGroupWindowHours': 0})
+          .activityGroupWindowHours,
+      1,
+    );
+    expect(
+      AppSettings.fromMap({'activityGroupWindowHours': 99})
+          .activityGroupWindowHours,
+      48,
+    );
+    expect(
+      AppSettings.fromMap({'activityProfileCooldownHours': 0})
+          .activityProfileCooldownHours,
+      1,
+    );
+    expect(
+      AppSettings.fromMap({'activityProfileCooldownHours': 999})
+          .activityProfileCooldownHours,
+      168,
+    );
+    expect(
+      AppSettings.fromMap({'activityMilestoneTotalStep': 1})
+          .activityMilestoneTotalStep,
+      5,
+    );
+    expect(
+      AppSettings.fromMap({'activityMilestoneDeptStep': 1})
+          .activityMilestoneDeptStep,
+      2,
+    );
   });
 
   test('clamps side width, max columns, and breakpoints', () {

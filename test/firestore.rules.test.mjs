@@ -374,6 +374,144 @@ test('member cannot like a future post', async () => {
   );
 });
 
+function sampleActivity(type, linkedMemberUid, extra = {}) {
+  return {
+    authorUid: 'system',
+    authorName: 'Prarobdho 95',
+    text: 'Welcome A member to Prarobdho 95!',
+    createdAt: new Date(),
+    likedBy: [],
+    commentsCount: 0,
+    taggedMembers: [],
+    postType: 'member_activity',
+    activityType: type,
+    linkedMemberUid,
+    hidden: false,
+    ...extra,
+  };
+}
+
+test('member cannot create a photo activity card at a random id', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+  });
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('flood_photo_1')
+      .set(sampleActivity('photo', 'member1')),
+  );
+});
+
+test('admin cannot create a joined activity card at a random id', async () => {
+  await assertFails(
+    adminDb()
+      .collection('posts')
+      .doc('flood_joined_1')
+      .set(sampleActivity('joined', 'member2')),
+  );
+});
+
+test('member can create a photo activity card for self', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+  });
+  await assertSucceeds(
+    memberDb()
+      .collection('posts')
+      .doc('activity_photo_member1')
+      .set(sampleActivity('photo', 'member1')),
+  );
+});
+
+test('member cannot create a joined activity card', async () => {
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('activity_joined_member1')
+      .set(sampleActivity('joined', 'member1')),
+  );
+});
+
+test('member cannot create a photo activity card for another member', async () => {
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('activity_photo_member2')
+      .set(sampleActivity('photo', 'member2')),
+  );
+});
+
+test('member cannot create an activity card as themselves', async () => {
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('activity_photo_self_author')
+      .set(sampleActivity('photo', 'member1', { authorUid: 'member1' })),
+  );
+});
+
+test('admin can create a joined activity card', async () => {
+  await assertSucceeds(
+    adminDb()
+      .collection('posts')
+      .doc('activity_joined_member2')
+      .set(sampleActivity('joined', 'member2')),
+  );
+});
+
+test('member cannot create activity when master toggle is off', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      feedActivityEnabled: false,
+    });
+  });
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('activity_photo_off')
+      .set(sampleActivity('photo', 'member1')),
+  );
+});
+
+test('admin can delete an activity card; member cannot', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('activity_del').set(
+      sampleActivity('joined', 'member1'),
+    );
+  });
+  await assertFails(memberDb().collection('posts').doc('activity_del').delete());
+  await assertSucceeds(adminDb().collection('posts').doc('activity_del').delete());
+});
+
+test('member can increment commentsCount on a live activity post', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('activity_cmt').set(
+      sampleActivity('joined', 'member1'),
+    );
+  });
+  await assertSucceeds(
+    memberDb().collection('posts').doc('activity_cmt').update({
+      commentsCount: 1,
+    }),
+  );
+});
+
+test('member cannot overwrite an existing photo activity card', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('posts').doc('activity_photo_dup').set(
+      sampleActivity('photo', 'member1'),
+    );
+    await ctx.firestore().collection('siteContent').doc('settings').delete();
+  });
+  await assertFails(
+    memberDb()
+      .collection('posts')
+      .doc('activity_photo_dup')
+      .set(sampleActivity('photo', 'member1', { text: 'Nayeem added a profile photo.' })),
+  );
+});
+
 test('signed-in member can read Home content', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().collection('siteContent').doc('home').set({
