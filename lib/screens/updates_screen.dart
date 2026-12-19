@@ -963,6 +963,7 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
+      color: Colors.white,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(

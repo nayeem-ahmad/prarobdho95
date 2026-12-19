@@ -4,6 +4,7 @@ import 'package:prarobdho95/app_navigator.dart';
 import 'package:prarobdho95/models/poll.dart';
 import 'package:prarobdho95/models/post.dart';
 import 'package:prarobdho95/screens/updates_screen.dart';
+import 'package:prarobdho95/theme/app_theme.dart';
 
 Post _pollPost({String? imageUrl}) {
   return Post(
@@ -24,6 +25,7 @@ Post _pollPost({String? imageUrl}) {
 
 Widget _cardHost(Post post) {
   return MaterialApp(
+    theme: AppTheme.lightTheme,
     home: Scaffold(
       body: Align(
         alignment: Alignment.topCenter,
@@ -48,6 +50,13 @@ Widget _cardHost(Post post) {
 }
 
 void main() {
+  testWidgets('post card body is white so text stays readable', (tester) async {
+    await tester.pumpWidget(_cardHost(_pollPost()));
+
+    final card = tester.widget<Card>(find.byType(Card));
+    expect(card.color, Colors.white);
+  });
+
   testWidgets('web poll card without an image keeps the author near the top', (
     tester,
   ) async {
