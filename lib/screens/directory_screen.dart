@@ -26,8 +26,6 @@ class DirectoryScreen extends StatefulWidget {
 }
 
 class DirectoryScreenState extends State<DirectoryScreen> {
-  static const List<String> _groupOptions = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _tableHScroll = ScrollController();
   String _searchQuery = '';
@@ -35,11 +33,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   Map<String, double> _columnWidths = {};
   String _sortColumnId = 'id';
   bool _sortAscending = true;
-  String? _selectedGroup; // null means "All"
   String? _selectedDepartment;
   String? _selectedHall;
   String? _selectedProfession;
   String? _selectedDistrict;
+  String? _selectedCountry;
   String? _selectedBloodGroup;
   bool _showFilters = false;
   List<String> _departmentOptions = [];
@@ -133,14 +131,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     super.dispose();
   }
 
-  void applyGroupFilter(String? group) {
-    setState(() {
-      _selectedGroup = group;
-      _searchQuery = '';
-      _searchController.text = '';
-    });
-  }
-
   void applyDepartmentFilter(String? department) {
     setState(() {
       _selectedDepartment = department;
@@ -177,6 +167,15 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     });
   }
 
+  void applyCountryFilter(String? country) {
+    setState(() {
+      _selectedCountry = country;
+      _showFilters = true;
+      _searchQuery = '';
+      _searchController.text = '';
+    });
+  }
+
   void applyBloodGroupFilter(String? bloodGroup) {
     setState(() {
       _selectedBloodGroup = bloodGroup;
@@ -195,20 +194,20 @@ class DirectoryScreenState extends State<DirectoryScreen> {
 
   // Check if there are any active filters
   bool hasActiveFilters() {
-    return _selectedGroup != null ||
-           _selectedDepartment != null ||
+    return _selectedDepartment != null ||
            _selectedHall != null ||
            _selectedProfession != null ||
            _selectedDistrict != null ||
+           _selectedCountry != null ||
            _selectedBloodGroup != null;
   }
 
   void _resetFilters() {
-    _selectedGroup = null;
     _selectedDepartment = null;
     _selectedHall = null;
     _selectedProfession = null;
     _selectedDistrict = null;
+    _selectedCountry = null;
     _selectedBloodGroup = null;
   }
 
@@ -428,24 +427,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               Expanded(
                 flex: 2,
                 child: DropdownButtonFormField<String>(
-                  value: _selectedGroup,
-                  decoration: InputDecoration(
-                    labelText: 'Group',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._groupOptions.map((g) => DropdownMenuItem(value: g, child: Text('Group $g'))),
-                  ],
-                  onChanged: (value) => setState(() => _selectedGroup = value),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
                   value: _selectedDepartment,
                   decoration: InputDecoration(
                     labelText: 'Department',
@@ -640,15 +621,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       ),
       child: Row(
         children: [
-          if (_selectedGroup != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text('Group $_selectedGroup'),
-                onDeleted: () => setState(() => _selectedGroup = null),
-                deleteIconColor: Colors.grey,
-              ),
-            ),
           if (_selectedDepartment != null)
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -682,6 +654,15 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               child: Chip(
                 label: Text(_selectedDistrict!),
                 onDeleted: () => setState(() => _selectedDistrict = null),
+                deleteIconColor: Colors.grey,
+              ),
+            ),
+          if (_selectedCountry != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                label: Text(_selectedCountry!),
+                onDeleted: () => setState(() => _selectedCountry = null),
                 deleteIconColor: Colors.grey,
               ),
             ),
@@ -870,7 +851,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 }
 
                 // Build count maps
-                final groupCounts = _buildInsightsCountMap(docs, 'group');
                 final departmentCounts = _buildInsightsCountMapFrom(
                   docs,
                   (data) => ProfileConstants.departmentFrom(data),
@@ -881,6 +861,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 );
                 final professionCounts = _buildInsightsCountMap(docs, 'profession');
                 final districtCounts = _buildInsightsCountMap(docs, 'homeDistrict');
+                final countryCounts = _buildInsightsCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.countryOrDefault(
+                    data['country']?.toString(),
+                  ),
+                );
                 final bloodGroupCounts = _buildInsightsCountMap(docs, 'bloodGroup');
 
                 return SingleChildScrollView(
@@ -888,30 +874,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                   child: Column(
                     children: [
                       _CollapsibleInsightsSection(
-                        title: 'Groups',
-                        icon: Icons.groups,
-                        accentColor: AppTheme.insightGroups,
-                        items: _formatGroupItems(groupCounts),
-                        activeValue: _selectedGroup,
-                        initiallyExpanded: true,
-                        onItemTap: (value) {
-                          setState(() {
-                            if (_selectedGroup == value) {
-                              _selectedGroup = null;
-                            } else {
-                              _selectedGroup = value;
-                            }
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _CollapsibleInsightsSection(
                         title: 'Departments',
                         icon: Icons.school_outlined,
                         accentColor: AppTheme.insightDepartments,
                         items: _formatInsightsItems(departmentCounts),
                         activeValue: _selectedDepartment,
-                        initiallyExpanded: false,
+                        initiallyExpanded: true,
                         onItemTap: (value) {
                           setState(() {
                             if (_selectedDepartment == value) {
@@ -978,6 +946,24 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                       ),
                       const SizedBox(height: 8),
                       _CollapsibleInsightsSection(
+                        title: 'Current Country',
+                        icon: Icons.public,
+                        accentColor: AppTheme.insightCountries,
+                        items: _formatInsightsItems(countryCounts),
+                        activeValue: _selectedCountry,
+                        initiallyExpanded: false,
+                        onItemTap: (value) {
+                          setState(() {
+                            if (_selectedCountry == value) {
+                              _selectedCountry = null;
+                            } else {
+                              _selectedCountry = value;
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      _CollapsibleInsightsSection(
                         title: 'Blood Groups',
                         icon: Icons.bloodtype,
                         accentColor: AppTheme.insightBlood,
@@ -1027,42 +1013,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       map[value] = (map[value] ?? 0) + 1;
     }
     return map;
-  }
-
-  List<_InsightItem> _formatGroupItems(Map<String, int> counts) {
-    final sorted = counts.entries.toList()
-      ..sort((a, b) {
-        if (a.key == 'Not set') return 1;
-        if (b.key == 'Not set') return -1;
-        // Sort groups numerically
-        final aNum = int.tryParse(a.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
-        final bNum = int.tryParse(b.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
-        return aNum.compareTo(bNum);
-      });
-
-    return sorted.map((entry) {
-      final rawKey = entry.key;
-      String? normalized;
-      String display;
-      if (rawKey != 'Not set') {
-        final stripped = rawKey
-            .replaceAll(RegExp(r'^group\s*', caseSensitive: false), '')
-            .trim();
-        if (stripped.isNotEmpty) {
-          normalized = stripped;
-          display = 'Group $stripped';
-        } else {
-          display = 'Not Assigned';
-        }
-      } else {
-        display = 'Not Assigned';
-      }
-      return _InsightItem(
-        value: normalized,
-        display: display,
-        count: entry.value,
-      );
-    }).toList();
   }
 
   List<_InsightItem> _formatInsightsItems(Map<String, int> counts) {
@@ -1154,7 +1104,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                           photoUrl: userData['photoUrl'],
                           nickName: userData['nickName'],
                           studentId: userData['studentId'],
-                          group: userData['group']?.toString(),
                           userData: userData,
                         );
                       },
@@ -1260,8 +1209,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _buildGroupDropdown(),
-                      const SizedBox(height: 12),
                       _buildDepartmentDropdown(),
                       const SizedBox(height: 12),
                       _buildHallDropdown(),
@@ -1333,49 +1280,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       onChanged: (value) {
         setState(() {
           _searchQuery = value.toLowerCase();
-        });
-      },
-    );
-  }
-
-  Widget _buildGroupDropdown() {
-    return DropdownButtonFormField<String?>(
-      value: _selectedGroup,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: 'Group',
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.blue.shade400, width: 1.5),
-        ),
-        filled: true,
-        fillColor: Colors.grey.shade100,
-      ),
-      icon: const Icon(Icons.keyboard_arrow_down_rounded),
-      items: [
-        const DropdownMenuItem<String?>(
-          value: null,
-          child: Text('All groups'),
-        ),
-        ..._groupOptions.map(
-          (group) => DropdownMenuItem<String?>(
-            value: group,
-            child: Text('Group $group'),
-          ),
-        ),
-      ],
-      onChanged: (value) {
-        setState(() {
-          _selectedGroup = value;
         });
       },
     );
@@ -1608,14 +1512,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     );
   }
 
-  // Helper method to extract group from student ID (3rd digit)
-  String _getGroupFromStudentId(String? studentId) {
-    if (studentId == null || studentId.length < 3) {
-      return '';
-    }
-    return studentId.substring(2, 3);
-  }
-
   List<QueryDocumentSnapshot<Object?>> _filterAndSortUsers(
     List<QueryDocumentSnapshot<Object?>> docs,
   ) {
@@ -1629,22 +1525,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     
     final filtered = visible.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
-
-      // Group filter - check both 'group' field and derive from studentId
-      if (_selectedGroup != null) {
-        final userGroupRaw = data['group'];
-        String userGroup = userGroupRaw?.toString().trim() ?? '';
-        
-        // If group is empty, try to derive from studentId
-        if (userGroup.isEmpty) {
-          final studentId = data['studentId']?.toString().trim() ?? '';
-          userGroup = _getGroupFromStudentId(studentId);
-        }
-        
-        if (userGroup.isEmpty || userGroup != _selectedGroup) {
-          return false;
-        }
-      }
 
       if (_selectedDepartment != null) {
         final userDepartment = ProfileConstants.departmentFrom(data) ?? '';
@@ -1672,6 +1552,15 @@ class DirectoryScreenState extends State<DirectoryScreen> {
       if (_selectedDistrict != null) {
         final userDistrict = data['homeDistrict']?.toString().trim() ?? '';
         if (userDistrict.isEmpty || userDistrict != _selectedDistrict) {
+          return false;
+        }
+      }
+
+      if (_selectedCountry != null) {
+        final userCountry = ProfileConstants.countryOrDefault(
+          data['country']?.toString(),
+        );
+        if (userCountry != _selectedCountry) {
           return false;
         }
       }
@@ -1755,7 +1644,6 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     String? photoUrl,
     String? nickName,
     String? studentId,
-    String? group,
     Map<String, dynamic>? userData,
   }) {
     final currentUserId = FirebaseService.currentUser?.uid;
@@ -1834,46 +1722,22 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                           ),
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (group != null && group.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                'Group $group',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.blue.shade700,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                      if (isCurrentUser)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Colors.blue.shade200),
+                          ),
+                          child: Text(
+                            'You',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.blue.shade600,
                             ),
-                          if (isCurrentUser)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4.0),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: Colors.blue.shade200),
-                                ),
-                                child: Text(
-                                  'You',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.blue.shade600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 4),

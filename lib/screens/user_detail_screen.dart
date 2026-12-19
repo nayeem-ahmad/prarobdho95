@@ -749,7 +749,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   Icons.school,
                   [
                     _buildTextField('Student ID', _studentIdController, Icons.badge),
-                    _buildReadOnlyField('Group', _getGroupFromStudentId(_studentIdController.text), Icons.group),
                     _buildDropdownField('Department', _selectedDepartment, ProfileConstants.departments, (value) {
                       setState(() => _selectedDepartment = value);
                     }, Icons.school),
@@ -876,26 +875,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             ...children,
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildReadOnlyField(String label, String value, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: TextFormField(
-        initialValue: value.isEmpty ? 'Not available' : value,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-          filled: true,
-          fillColor: Colors.grey.shade100,
-        ),
-        enabled: false,
-        style: TextStyle(color: Colors.grey.shade700),
       ),
     );
   }

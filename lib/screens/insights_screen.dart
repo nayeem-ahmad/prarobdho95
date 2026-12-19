@@ -8,21 +8,21 @@ import '../services/notice_service.dart';
 import '../theme/app_theme.dart';
 
 class InsightsScreen extends StatelessWidget {
-  final void Function(String group)? onGroupSelected;
   final void Function(String department)? onDepartmentSelected;
   final void Function(String hall)? onHallSelected;
   final void Function(String profession)? onProfessionSelected;
   final void Function(String district)? onDistrictSelected;
+  final void Function(String country)? onCountrySelected;
   final void Function(String bloodGroup)? onBloodGroupSelected;
   final bool isEmbedded;
 
   const InsightsScreen({
     super.key,
-    this.onGroupSelected,
     this.onDepartmentSelected,
     this.onHallSelected,
     this.onProfessionSelected,
     this.onDistrictSelected,
+    this.onCountrySelected,
     this.onBloodGroupSelected,
     this.isEmbedded = false,
   });
@@ -62,7 +62,6 @@ class InsightsScreen extends StatelessWidget {
                   return const _EmptyStateSection();
                 }
 
-                final groupCounts = _buildCountMap(docs, 'group');
                 final departmentCounts = _buildCountMapFrom(
                   docs,
                   (data) => ProfileConstants.departmentFrom(data),
@@ -73,25 +72,17 @@ class InsightsScreen extends StatelessWidget {
                 );
                 final professionCounts = _buildCountMap(docs, 'profession');
                 final districtCounts = _buildCountMap(docs, 'homeDistrict');
+                final countryCounts = _buildCountMapFrom(
+                  docs,
+                  (data) => ProfileConstants.countryOrDefault(
+                    data['country']?.toString(),
+                  ),
+                );
                 final bloodGroupCounts = _buildCountMap(docs, 'bloodGroup');
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _CollapsibleStatsSection(
-                      title: 'Groups at a Glance',
-                      subtitle: 'Track member distribution across groups',
-                      icon: Icons.groups,
-                      accentColor: AppTheme.insightGroups,
-                      items: _formatGroupEntries(groupCounts),
-                      onItemTap: (item) {
-                        final value = item.value;
-                        if (value != null && value.isNotEmpty) {
-                          onGroupSelected?.call(value);
-                        }
-                      },
-                    ),
-                    const Divider(height: 40, thickness: 1),
                     _CollapsibleStatsSection(
                       title: 'Departments',
                       subtitle: 'See how alumni are spread across departments',
@@ -140,6 +131,19 @@ class InsightsScreen extends StatelessWidget {
                       onItemTap: (item) {
                         if (item.value != null) {
                           onDistrictSelected?.call(item.value!);
+                        }
+                      },
+                    ),
+                    const Divider(height: 40, thickness: 1),
+                    _CollapsibleStatsSection(
+                      title: 'Current Country',
+                      subtitle: 'Where members live now',
+                      icon: Icons.public,
+                      accentColor: AppTheme.insightCountries,
+                      items: _formatEntries(countryCounts),
+                      onItemTap: (item) {
+                        if (item.value != null) {
+                          onCountrySelected?.call(item.value!);
                         }
                       },
                     ),
@@ -204,40 +208,6 @@ class InsightsScreen extends StatelessWidget {
     return map;
   }
 
-  static List<_StatsItem> _formatGroupEntries(Map<String, int> counts) {
-    final sorted = counts.entries.toList()
-      ..sort((a, b) {
-        if (a.key == 'Not set') return 1;
-        if (b.key == 'Not set') return -1;
-        final valueCompare = b.value.compareTo(a.value);
-        if (valueCompare != 0) return valueCompare;
-        return a.key.compareTo(b.key);
-      });
-
-    return sorted.map((entry) {
-      final rawKey = entry.key;
-      String? normalized;
-      if (rawKey != 'Not set') {
-        final stripped = rawKey
-            .replaceAll(RegExp('^group\\s*', caseSensitive: false), '')
-            .trim();
-        if (stripped.isNotEmpty) {
-          normalized = stripped;
-        }
-      }
-
-      final display = normalized == null
-          ? 'Not Assigned'
-          : _formatGroupLabel(normalized);
-
-      return _StatsItem(
-        value: normalized,
-        display: display,
-        count: entry.value,
-      );
-    }).toList();
-  }
-
   static List<_StatsItem> _formatEntries(Map<String, int> counts) {
     final sorted = counts.entries.toList()
       ..sort((a, b) {
@@ -257,14 +227,6 @@ class InsightsScreen extends StatelessWidget {
         count: entry.value,
       );
     }).toList();
-  }
-
-  static String _formatGroupLabel(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.startsWith('group')) {
-      return raw;
-    }
-    return 'Group $raw';
   }
 }
 
@@ -1318,7 +1280,7 @@ class _EmptyStateSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Once members are added, you will see group, profession, and home district insights here.',
+              'Once members are added, you will see department, profession, home district, and current country insights here.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),

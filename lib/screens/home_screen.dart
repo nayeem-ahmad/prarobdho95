@@ -946,11 +946,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (context) => InsightsScreen(
-                      onGroupSelected: (group) {
-                        Navigator.pop(context);
-                        _go(AppPaths.directory);
-                        _directoryKey.currentState?.applyGroupFilter(group);
-                      },
                       onDepartmentSelected: (department) {
                         Navigator.pop(context);
                         _go(AppPaths.directory);
@@ -970,6 +965,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.pop(context);
                         _go(AppPaths.directory);
                         _directoryKey.currentState?.applyDistrictFilter(district);
+                      },
+                      onCountrySelected: (country) {
+                        Navigator.pop(context);
+                        _go(AppPaths.directory);
+                        _directoryKey.currentState?.applyCountryFilter(country);
                       },
                       onBloodGroupSelected: (bloodGroup) {
                         Navigator.pop(context);
