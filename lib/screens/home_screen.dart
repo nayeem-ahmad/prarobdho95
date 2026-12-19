@@ -23,6 +23,7 @@ import '../utils/home_nav.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/call_listener.dart';
 import 'messages_screen.dart';
+import 'albums_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -39,9 +40,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Web: Home, Directory, Feedback, (Admin if groupAdmin+)
-  // Mobile admin: Home, Post, Directory
-  // Mobile member: Home, Directory
+  // Web: Home, Directory, Messages, Albums, Feedback, (Admin if groupAdmin+)
+  // Mobile admin: Home, Post, Messages, Directory; Albums in profile menu
+  // Mobile member: Home, Messages, Directory; Albums in profile menu
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
   bool _membersCanPost = false;
@@ -108,6 +109,19 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => const FeedbackScreen(),
+      ),
+    );
+  }
+
+  void _openAlbums() {
+    if (widget.onPathChanged != null) {
+      widget.onPathChanged!(AppPaths.albums);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AlbumsScreen(),
       ),
     );
   }
@@ -241,6 +255,13 @@ class _HomeScreenState extends State<HomeScreen> {
           messagingEnabled: _messagingEnabled,
           initialConversationId: MessagingLaunch.conversationId.value,
         );
+      case HomeNavTab.albums:
+        return AlbumsScreen(
+          embedded: ResponsiveUtils.useWebLayout(context),
+          onClose: ResponsiveUtils.useWebLayout(context)
+              ? null
+              : () => _go(AppPaths.home),
+        );
       case HomeNavTab.feedback:
         return FeedbackScreen(
           embedded: ResponsiveUtils.useWebLayout(context),
@@ -293,6 +314,12 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: _messagesNavIcon(selected: true),
             label: 'Messages',
           );
+        case HomeNavTab.albums:
+          return const NavigationDestination(
+            icon: Icon(Icons.photo_library_outlined),
+            selectedIcon: Icon(Icons.photo_library),
+            label: 'Albums',
+          );
         case HomeNavTab.feedback:
           return const NavigationDestination(
             icon: Icon(Icons.feedback_outlined),
@@ -334,6 +361,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.campaign_outlined),
             selectedIcon: Icon(Icons.campaign_rounded),
             label: Text('Updates'),
+          );
+        case HomeNavTab.albums:
+          return const NavigationRailDestination(
+            icon: Icon(Icons.photo_library_outlined),
+            selectedIcon: Icon(Icons.photo_library),
+            label: Text('Albums'),
           );
         case HomeNavTab.feedback:
           return const NavigationRailDestination(
@@ -738,6 +771,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return Icons.chat_bubble;
       case HomeNavTab.updates:
         return Icons.campaign_rounded;
+      case HomeNavTab.albums:
+        return Icons.photo_library;
       case HomeNavTab.feedback:
         return Icons.feedback;
       case HomeNavTab.admin:
@@ -750,6 +785,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildMobileLayout(BuildContext context) {
     if (AppPaths.homeTabFor(widget.path) == HomeNavTab.feedback) {
       return _screenFor(HomeNavTab.feedback);
+    }
+    if (AppPaths.homeTabFor(widget.path) == HomeNavTab.albums) {
+      return _screenFor(HomeNavTab.albums);
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -917,6 +955,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             });
+          },
+        ),
+        PopupMenuItem(
+          child: const Row(
+            children: [
+              Icon(Icons.photo_library_outlined, size: 20),
+              SizedBox(width: 12),
+              Text('Albums'),
+            ],
+          ),
+          onTap: () {
+            Future.delayed(Duration.zero, _openAlbums);
           },
         ),
         PopupMenuItem(

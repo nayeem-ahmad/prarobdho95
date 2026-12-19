@@ -28,6 +28,14 @@ void main() {
       AppPaths.messages,
     );
     expect(
+      AppPaths.resolveSignedIn('/albums', hasAdminAccess: false),
+      AppPaths.albums,
+    );
+    expect(
+      AppPaths.resolveSignedIn('/memories', hasAdminAccess: false),
+      AppPaths.albums,
+    );
+    expect(
       AppPaths.resolveSignedIn('/suggestions', hasAdminAccess: false),
       AppPaths.feedback,
     );
@@ -38,6 +46,9 @@ void main() {
     expect(AppPaths.pathForHomeTab(HomeNavTab.feedback), AppPaths.feedback);
     expect(AppPaths.homeTabFor('/messages'), HomeNavTab.messages);
     expect(AppPaths.pathForHomeTab(HomeNavTab.messages), AppPaths.messages);
+    expect(AppPaths.homeTabFor('/albums'), HomeNavTab.albums);
+    expect(AppPaths.pathForHomeTab(HomeNavTab.albums), AppPaths.albums);
+    expect(AppPaths.homeTabFor('/memories'), HomeNavTab.albums);
     expect(AppPaths.keepsHomePath('/messages'), isFalse);
     expect(AppPaths.keepsHomePath('/feedback'), isFalse);
     expect(AppPaths.keepsHomePath('/notifications'), isTrue);

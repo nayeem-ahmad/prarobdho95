@@ -17,13 +17,13 @@ void main() {
       AdminTool.members,
       AdminTool.home,
       AdminTool.notices,
-      AdminTool.memories,
+      AdminTool.albums,
       AdminTool.notifications,
       AdminTool.settings,
     ]);
     expect(AdminTool.home.label, 'Home');
     expect(AdminTool.notices.label, 'Notices');
-    expect(AdminTool.memories.label, 'Memories');
+    expect(AdminTool.albums.label, 'Albums');
     expect(AdminTool.notifications.label, 'Notifications');
     expect(AdminTool.settings.label, 'Settings');
   });

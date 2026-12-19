@@ -21,7 +21,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Manage Memories'),
+        title: const Text('Manage Albums'),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
       ),
@@ -70,12 +70,12 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
                     Icon(Icons.photo_library, size: 80, color: Colors.grey.shade400),
                     const SizedBox(height: 16),
                     Text(
-                      'No galleries yet',
+                      'No albums yet',
                       style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Create your first memory gallery!',
+                      'Create your first album!',
                       style: TextStyle(color: Colors.grey.shade500),
                     ),
                   ],
@@ -98,7 +98,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
         onPressed: () => _showGalleryEditor(null),
         backgroundColor: AppTheme.primaryColor,
         icon: const Icon(Icons.add),
-        label: const Text('New Gallery'),
+        label: const Text('New Album'),
       ),
     );
   }
@@ -292,7 +292,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Gallery'),
+        title: const Text('Delete Album'),
         content: Text(
           'Are you sure you want to delete "${gallery.title}"?\n\n'
           'This will also delete all ${gallery.mediaCount} media items in this gallery.\n\n'
@@ -319,7 +319,7 @@ class _ManageGalleriesScreenState extends State<ManageGalleriesScreen> {
           SnackBar(
             content: Text(
               success
-                  ? 'Gallery deleted successfully'
+                  ? 'Album deleted successfully'
                   : 'Failed to delete gallery',
             ),
             backgroundColor: success ? Colors.green : Colors.red,

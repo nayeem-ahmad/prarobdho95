@@ -1,4 +1,4 @@
-enum HomeNavTab { home, directory, messages, updates, feedback, post, admin }
+enum HomeNavTab { home, directory, messages, updates, albums, feedback, post, admin }
 
 /// Home tabs and posting access. The post feed lives on Home; only admins post.
 class HomeNav {
@@ -18,6 +18,7 @@ class HomeNav {
         HomeNavTab.home,
         HomeNavTab.directory,
         if (messagingEnabled) HomeNavTab.messages,
+        HomeNavTab.albums,
         HomeNavTab.feedback,
         if (hasAdminAccess) HomeNavTab.admin,
       ];
@@ -69,6 +70,8 @@ class HomeNav {
         return 'Messages';
       case HomeNavTab.updates:
         return 'Updates';
+      case HomeNavTab.albums:
+        return 'Albums';
       case HomeNavTab.feedback:
         return 'Feedback';
       case HomeNavTab.post:

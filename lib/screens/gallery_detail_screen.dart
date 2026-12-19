@@ -2,14 +2,44 @@ import 'package:flutter/material.dart';
 import '../models/gallery.dart';
 import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
+import '../services/role_service.dart';
 import '../widgets/media_upload_dialog.dart';
 import 'media_viewer_screen.dart';
 import '../theme/app_theme.dart';
 
-class GalleryDetailScreen extends StatelessWidget {
+class GalleryDetailScreen extends StatefulWidget {
   final Gallery gallery;
+  final bool? isAdmin;
+  final List<GalleryMedia>? media;
 
-  const GalleryDetailScreen({super.key, required this.gallery});
+  const GalleryDetailScreen({
+    super.key,
+    required this.gallery,
+    this.isAdmin,
+    this.media,
+  });
+
+  @override
+  State<GalleryDetailScreen> createState() => _GalleryDetailScreenState();
+}
+
+class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
+  bool _isAdmin = false;
+
+  Gallery get gallery => widget.gallery;
+
+  @override
+  void initState() {
+    super.initState();
+    final injected = widget.isAdmin;
+    if (injected != null) {
+      _isAdmin = injected;
+    } else {
+      RoleService.isAdmin().then((value) {
+        if (mounted) setState(() => _isAdmin = value);
+      });
+    }
+  }
 
   String _formatDate(DateTime date) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -148,81 +178,46 @@ class GalleryDetailScreen extends StatelessWidget {
             ),
           ),
 
-          // Media grid
-          StreamBuilder<List<GalleryMedia>>(
-            stream: GalleryService.streamGalleryMedia(gallery.id),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Error loading media',
-                          style: TextStyle(color: Colors.grey.shade700),
-                        ),
-                      ],
+          if (widget.media != null)
+            _mediaContentSliver(context, widget.media!)
+          else
+            StreamBuilder<List<GalleryMedia>>(
+              stream: GalleryService.streamGalleryMedia(gallery.id),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Error loading media',
+                            style: TextStyle(color: Colors.grey.shade700),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }
+                  );
+                }
 
-              if (!snapshot.hasData) {
-                return const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                );
-              }
-
-              final mediaList = snapshot.data!;
-
-              if (mediaList.isEmpty) {
-                return SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.add_photo_alternate, size: 80, color: Colors.grey.shade300),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No photos yet',
-                          style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Be the first to add memories!',
-                          style: TextStyle(color: Colors.grey.shade500),
-                        ),
-                      ],
+                if (!snapshot.hasData) {
+                  return const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                  ),
-                );
-              }
+                  );
+                }
 
-              return SliverPadding(
-                padding: const EdgeInsets.all(8),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 4,
-                    mainAxisSpacing: 4,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final media = mediaList[index];
-                      return _buildMediaThumbnail(context, media, mediaList, index);
-                    },
-                    childCount: mediaList.length,
-                  ),
-                ),
-              );
-            },
-          ),
+                return _mediaContentSliver(context, snapshot.data!);
+              },
+            ),
 
           // Bottom padding for FAB
           const SliverToBoxAdapter(
@@ -230,11 +225,63 @@ class GalleryDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showUploadDialog(context),
-        backgroundColor: AppTheme.primaryColor,
-        icon: const Icon(Icons.add_a_photo),
-        label: const Text('Add Photos'),
+      floatingActionButton: gallery.canUpload(isAdmin: _isAdmin)
+          ? FloatingActionButton.extended(
+              onPressed: () => _showUploadDialog(context),
+              backgroundColor: AppTheme.primaryColor,
+              icon: const Icon(Icons.add_a_photo),
+              label: const Text('Add Photos'),
+            )
+          : null,
+    );
+  }
+
+  Widget _mediaContentSliver(
+    BuildContext context,
+    List<GalleryMedia> mediaList,
+  ) {
+    if (mediaList.isEmpty) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(48),
+          child: Column(
+            children: [
+              Icon(
+                Icons.add_photo_alternate,
+                size: 80,
+                color: Colors.grey.shade300,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'No photos yet',
+                style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Be the first to add photos!',
+                style: TextStyle(color: Colors.grey.shade500),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.all(8),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final media = mediaList[index];
+            return _buildMediaThumbnail(context, media, mediaList, index);
+          },
+          childCount: mediaList.length,
+        ),
       ),
     );
   }

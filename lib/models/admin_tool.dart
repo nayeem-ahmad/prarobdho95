@@ -4,7 +4,7 @@ enum AdminTool {
   members,
   home,
   notices,
-  memories,
+  albums,
   notifications,
   settings,
   importCsv,
@@ -18,8 +18,8 @@ enum AdminTool {
         return 'Home';
       case AdminTool.notices:
         return 'Notices';
-      case AdminTool.memories:
-        return 'Memories';
+      case AdminTool.albums:
+        return 'Albums';
       case AdminTool.notifications:
         return 'Notifications';
       case AdminTool.settings:
@@ -35,7 +35,7 @@ enum AdminTool {
     AdminTool.members,
     AdminTool.home,
     AdminTool.notices,
-    AdminTool.memories,
+    AdminTool.albums,
     AdminTool.notifications,
     AdminTool.settings,
   ];

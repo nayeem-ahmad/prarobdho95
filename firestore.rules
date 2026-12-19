@@ -379,29 +379,35 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Galleries collection (Memories feature)
+    // Galleries collection (Albums)
     match /galleries/{galleryId} {
-      // Anyone can read published galleries
-      allow read: if isApproved() && resource.data.isPublished == true || isAdmin();
-      
-      // Only admins can create/update/delete galleries
+      function galleryData() {
+        return get(/databases/$(database)/documents/galleries/$(galleryId)).data;
+      }
+
+      function galleryIsPublished() {
+        return galleryData().isPublished == true;
+      }
+
+      function galleryAllowsContributions() {
+        return !('allowContributions' in galleryData())
+               || galleryData().allowContributions == true;
+      }
+
+      allow read: if isAdmin() || (isApproved() && resource.data.isPublished == true);
+
       allow create, update, delete: if isAdmin();
-      
-      // Media subcollection
+
       match /media/{mediaId} {
-        // Anyone can read if parent gallery is published
-        allow read: if isApproved() && 
-                     get(/databases/$(database)/documents/galleries/$(galleryId)).data.isPublished == true;
-        
-        // Approved members can upload media to published galleries
-        allow create: if isApproved() && 
-                       get(/databases/$(database)/documents/galleries/$(galleryId)).data.isPublished == true;
-        
-        // Users can update their own media (for likes), admins can update any
-        allow update: if isApproved() && 
+        allow read: if isApproved() && galleryIsPublished();
+
+        allow create: if galleryIsPublished() && (
+          isAdmin() || (isApproved() && galleryAllowsContributions())
+        );
+
+        allow update: if isApproved() &&
                         (request.auth.uid == resource.data.uploadedByUid || isAdmin());
-        
-        // Only admins can delete media
+
         allow delete: if isAdmin();
       }
     }

@@ -5,6 +5,8 @@ class AppPaths {
   static const home = '/';
   static const directory = '/directory';
   static const messages = '/messages';
+  static const albums = '/albums';
+  static const memories = '/memories';
   static const updates = '/updates';
   static const admin = '/admin';
   static const notifications = '/notifications';
@@ -76,9 +78,12 @@ class AppPaths {
       case home:
       case directory:
       case messages:
+      case albums:
       case notifications:
       case feedback:
         return path;
+      case memories:
+        return albums;
       case updates:
         return home;
       case suggestions:
@@ -116,6 +121,9 @@ class AppPaths {
         return HomeNavTab.directory;
       case messages:
         return HomeNavTab.messages;
+      case albums:
+      case memories:
+        return HomeNavTab.albums;
       case updates:
         return HomeNavTab.home;
       case feedback:
@@ -136,6 +144,8 @@ class AppPaths {
         return directory;
       case HomeNavTab.messages:
         return messages;
+      case HomeNavTab.albums:
+        return albums;
       case HomeNavTab.updates:
         return home;
       case HomeNavTab.feedback:

@@ -277,8 +277,19 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
               ),
           ],
         ),
-        if (media.caption.isNotEmpty) ...[
+        if (media.overallComment.isNotEmpty) ...[
           const SizedBox(height: 12),
+          Text(
+            media.overallComment,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+        if (media.caption.isNotEmpty) ...[
+          const SizedBox(height: 8),
           Text(
             media.caption,
             style: const TextStyle(

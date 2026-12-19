@@ -1365,3 +1365,125 @@ test('family child maps reject bad gender and birth year', async () => {
   );
 });
 
+function sampleGallery(overrides = {}) {
+  return {
+    title: 'Reunion',
+    description: '',
+    occasionDate: new Date('2024-01-15'),
+    createdByUid: 'admin1',
+    createdByName: 'Admin',
+    createdAt: new Date('2024-01-01'),
+    isPublished: true,
+    allowContributions: true,
+    contributorsCount: 0,
+    mediaCount: 0,
+    tags: [],
+    ...overrides,
+  };
+}
+
+function sampleMedia(overrides = {}) {
+  return {
+    galleryId: 'open',
+    type: 'image',
+    url: 'https://example.com/a.jpg',
+    caption: 'The old cafeteria',
+    overallComment: 'Reunion 2010 from my camera',
+    uploadedByUid: 'member1',
+    uploadedByName: 'Member One',
+    uploadedAt: new Date(),
+    likes: 0,
+    likedBy: [],
+    ...overrides,
+  };
+}
+
+async function seedGalleries() {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection('galleries').doc('open').set(sampleGallery());
+    await db.collection('galleries').doc('closed').set(sampleGallery({
+      title: 'Closed',
+      allowContributions: false,
+    }));
+    const legacy = sampleGallery({ title: 'Legacy' });
+    delete legacy.allowContributions;
+    await db.collection('galleries').doc('legacy').set(legacy);
+    await db.collection('galleries').doc('draft').set(sampleGallery({
+      title: 'Draft',
+      isPublished: false,
+    }));
+  });
+}
+
+test('member can upload to an open published album', async () => {
+  await seedGalleries();
+  await assertSucceeds(
+    memberDb().collection('galleries').doc('open').collection('media').add(
+      sampleMedia(),
+    ),
+  );
+});
+
+test('member can upload to a legacy album with no allowContributions field', async () => {
+  await seedGalleries();
+  await assertSucceeds(
+    memberDb().collection('galleries').doc('legacy').collection('media').add(
+      sampleMedia({ galleryId: 'legacy' }),
+    ),
+  );
+});
+
+test('member cannot upload to a published album with contributions off', async () => {
+  await seedGalleries();
+  await assertFails(
+    memberDb().collection('galleries').doc('closed').collection('media').add(
+      sampleMedia({ galleryId: 'closed' }),
+    ),
+  );
+});
+
+test('admin can upload to a published album with contributions off', async () => {
+  await seedGalleries();
+  await assertSucceeds(
+    adminDb().collection('galleries').doc('closed').collection('media').add(
+      sampleMedia({
+        galleryId: 'closed',
+        uploadedByUid: 'admin1',
+        uploadedByName: 'Admin',
+      }),
+    ),
+  );
+});
+
+test('member cannot upload to an unpublished album', async () => {
+  await seedGalleries();
+  await assertFails(
+    memberDb().collection('galleries').doc('draft').collection('media').add(
+      sampleMedia({ galleryId: 'draft' }),
+    ),
+  );
+});
+
+test('pending member cannot upload to an open album', async () => {
+  await seedGalleries();
+  await assertFails(
+    pendingDb().collection('galleries').doc('open').collection('media').add(
+      sampleMedia({ uploadedByUid: 'pending1' }),
+    ),
+  );
+});
+
+test('member can read published albums and cannot read drafts', async () => {
+  await seedGalleries();
+  await assertSucceeds(memberDb().collection('galleries').doc('open').get());
+  await assertSucceeds(memberDb().collection('galleries').doc('closed').get());
+  await assertFails(memberDb().collection('galleries').doc('draft').get());
+  await assertSucceeds(adminDb().collection('galleries').doc('draft').get());
+});
+
+test('member cannot create albums; admin can', async () => {
+  await assertFails(memberDb().collection('galleries').add(sampleGallery()));
+  await assertSucceeds(adminDb().collection('galleries').add(sampleGallery()));
+});
+

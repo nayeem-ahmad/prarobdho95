@@ -7,24 +7,49 @@ import '../services/firebase_service.dart';
 import '../utils/file_bytes_loader.dart';
 import '../theme/app_theme.dart';
 
+class _PendingFile {
+  _PendingFile(this.file) : comment = TextEditingController();
+
+  final PlatformFile file;
+  final TextEditingController comment;
+
+  void dispose() => comment.dispose();
+}
+
 class MediaUploadDialog extends StatefulWidget {
   final Gallery gallery;
+  final List<PlatformFile> initialFiles;
 
-  const MediaUploadDialog({super.key, required this.gallery});
+  const MediaUploadDialog({
+    super.key,
+    required this.gallery,
+    this.initialFiles = const [],
+  });
 
   @override
   State<MediaUploadDialog> createState() => _MediaUploadDialogState();
 }
 
 class _MediaUploadDialogState extends State<MediaUploadDialog> {
-  final _captionController = TextEditingController();
-  final List<PlatformFile> _selectedFiles = [];
+  final _overallController = TextEditingController();
+  final List<_PendingFile> _selectedFiles = [];
   bool _isUploading = false;
   double _uploadProgress = 0.0;
 
   @override
+  void initState() {
+    super.initState();
+    for (final file in widget.initialFiles) {
+      _selectedFiles.add(_PendingFile(file));
+    }
+  }
+
+  @override
   void dispose() {
-    _captionController.dispose();
+    _overallController.dispose();
+    for (final file in _selectedFiles) {
+      file.dispose();
+    }
     super.dispose();
   }
 
@@ -39,7 +64,7 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
 
       if (result != null && result.files.isNotEmpty) {
         setState(() {
-          _selectedFiles.addAll(result.files);
+          _selectedFiles.addAll(result.files.map(_PendingFile.new));
         });
       }
     } catch (e) {
@@ -76,13 +101,16 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
 
       final userDoc = await FirebaseService.getUserProfile(currentUser.uid);
       final userData = userDoc.data() as Map<String, dynamic>?;
-      final userName = userData?['displayName'] ?? currentUser.email ?? 'Unknown';
+      final userName =
+          userData?['displayName'] ?? currentUser.email ?? 'Unknown';
+      final overallComment = _overallController.text.trim();
 
       int uploaded = 0;
 
-      for (final file in _selectedFiles) {
+      for (final pending in _selectedFiles) {
+        final file = pending.file;
         List<int>? fileBytes = file.bytes;
-        
+
         if (fileBytes == null) {
           fileBytes = await loadFileBytes(file);
           if (fileBytes == null) {
@@ -91,12 +119,10 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
           }
         }
 
-        // Determine media type
         final extension = file.extension?.toLowerCase() ?? '';
         final isVideo = ['mp4', 'mov', 'avi'].contains(extension);
         final mediaType = isVideo ? MediaType.video : MediaType.image;
 
-        // Upload file
         final url = await GalleryService.uploadMediaFile(
           widget.gallery.id,
           file.name,
@@ -105,13 +131,13 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
         );
 
         if (url != null) {
-          // Create media document
           final media = GalleryMedia(
-            id: '', // Will be set by Firestore
+            id: '',
             galleryId: widget.gallery.id,
             type: mediaType,
             url: url,
-            caption: _captionController.text.trim(),
+            caption: pending.comment.text.trim(),
+            overallComment: overallComment,
             uploadedByUid: currentUser.uid,
             uploadedByName: userName,
             uploadedAt: DateTime.now(),
@@ -121,7 +147,6 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
           uploaded++;
         }
 
-        // Update progress
         setState(() {
           _uploadProgress = uploaded / _selectedFiles.length;
         });
@@ -131,7 +156,9 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Successfully uploaded $uploaded of ${_selectedFiles.length} files!'),
+            content: Text(
+              'Successfully uploaded $uploaded of ${_selectedFiles.length} files!',
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -161,12 +188,13 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
         child: Column(
           children: [
-            // Header
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: AppTheme.primaryColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
               ),
               child: Row(
                 children: [
@@ -189,29 +217,25 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                 ],
               ),
             ),
-
-            // Content
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Caption field
                     TextField(
-                      controller: _captionController,
+                      key: const Key('album-upload-overall'),
+                      controller: _overallController,
                       decoration: const InputDecoration(
-                        labelText: 'Caption (optional)',
-                        hintText: 'Add a caption for your photos...',
+                        labelText: 'Overall comment',
+                        hintText: 'A note for this whole upload...',
                         border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.text_fields),
+                        prefixIcon: Icon(Icons.notes),
                       ),
                       maxLines: 3,
                       enabled: !_isUploading,
                     ),
                     const SizedBox(height: 20),
-
-                    // Select files button
                     OutlinedButton.icon(
                       onPressed: _isUploading ? null : _pickFiles,
                       icon: const Icon(Icons.add_photo_alternate),
@@ -223,8 +247,6 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    // Selected files list
                     if (_selectedFiles.isNotEmpty) ...[
                       const Text(
                         'Selected Files:',
@@ -235,43 +257,69 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                       ),
                       const SizedBox(height: 8),
                       ...List.generate(_selectedFiles.length, (index) {
-                        final file = _selectedFiles[index];
-                        return ListTile(
-                          leading: Icon(
-                            _isVideo(file) ? Icons.videocam : Icons.image,
-                            color: AppTheme.primaryColor,
-                          ),
-                          title: Text(
-                            file.name,
-                            style: const TextStyle(fontSize: 14),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            _formatFileSize(file.size),
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                          ),
-                          trailing: _isUploading
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(Icons.close, size: 20),
-                                  onPressed: () {
-                                    setState(() {
-                                      _selectedFiles.removeAt(index);
-                                    });
-                                  },
+                        final pending = _selectedFiles[index];
+                        final file = pending.file;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  _isVideo(file)
+                                      ? Icons.videocam
+                                      : Icons.image,
+                                  color: AppTheme.primaryColor,
                                 ),
+                                title: Text(
+                                  file.name,
+                                  style: const TextStyle(fontSize: 14),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  _formatFileSize(file.size),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                trailing: _isUploading
+                                    ? null
+                                    : IconButton(
+                                        icon: const Icon(Icons.close, size: 20),
+                                        onPressed: () {
+                                          setState(() {
+                                            pending.dispose();
+                                            _selectedFiles.removeAt(index);
+                                          });
+                                        },
+                                      ),
+                              ),
+                              TextField(
+                                key: Key('album-upload-file-comment-$index'),
+                                controller: pending.comment,
+                                decoration: const InputDecoration(
+                                  labelText: 'Comment',
+                                  hintText: 'Add a comment for this file',
+                                  border: OutlineInputBorder(),
+                                ),
+                                maxLines: 2,
+                                enabled: !_isUploading,
+                              ),
+                            ],
+                          ),
                         );
                       }),
                     ],
-
-                    // Upload progress
                     if (_isUploading) ...[
                       const SizedBox(height: 16),
                       LinearProgressIndicator(
                         value: _uploadProgress,
                         backgroundColor: Colors.grey.shade300,
-                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryColor),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppTheme.primaryColor,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -284,8 +332,6 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                 ),
               ),
             ),
-
-            // Actions
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -295,7 +341,8 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: _isUploading ? null : () => Navigator.pop(context),
+                    onPressed:
+                        _isUploading ? null : () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
@@ -305,7 +352,10 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.upload),
                     label: Text(_isUploading ? 'Uploading...' : 'Upload'),

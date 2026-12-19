@@ -9,6 +9,7 @@ class GalleryMedia {
   final String url;
   final String? thumbnailUrl;
   final String caption;
+  final String overallComment;
   final String uploadedByUid;
   final String uploadedByName;
   final DateTime uploadedAt;
@@ -22,6 +23,7 @@ class GalleryMedia {
     required this.url,
     this.thumbnailUrl,
     this.caption = '',
+    this.overallComment = '',
     required this.uploadedByUid,
     required this.uploadedByName,
     required this.uploadedAt,
@@ -29,21 +31,32 @@ class GalleryMedia {
     this.likedBy = const [],
   });
 
-  factory GalleryMedia.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  static DateTime _readDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  factory GalleryMedia.fromMap(String id, Map<String, dynamic>? data) {
+    final map = data ?? {};
     return GalleryMedia(
-      id: doc.id,
-      galleryId: data['galleryId'] ?? '',
-      type: data['type'] == 'video' ? MediaType.video : MediaType.image,
-      url: data['url'] ?? '',
-      thumbnailUrl: data['thumbnailUrl'],
-      caption: data['caption'] ?? '',
-      uploadedByUid: data['uploadedByUid'] ?? '',
-      uploadedByName: data['uploadedByName'] ?? '',
-      uploadedAt: (data['uploadedAt'] as Timestamp).toDate(),
-      likes: data['likes'] ?? 0,
-      likedBy: List<String>.from(data['likedBy'] ?? []),
+      id: id,
+      galleryId: map['galleryId'] ?? '',
+      type: map['type'] == 'video' ? MediaType.video : MediaType.image,
+      url: map['url'] ?? '',
+      thumbnailUrl: map['thumbnailUrl'],
+      caption: map['caption'] ?? '',
+      overallComment: map['overallComment'] ?? '',
+      uploadedByUid: map['uploadedByUid'] ?? '',
+      uploadedByName: map['uploadedByName'] ?? '',
+      uploadedAt: _readDate(map['uploadedAt']),
+      likes: map['likes'] ?? 0,
+      likedBy: List<String>.from(map['likedBy'] ?? []),
     );
+  }
+
+  factory GalleryMedia.fromFirestore(DocumentSnapshot doc) {
+    return GalleryMedia.fromMap(doc.id, doc.data() as Map<String, dynamic>?);
   }
 
   Map<String, dynamic> toFirestore() {
@@ -53,6 +66,7 @@ class GalleryMedia {
       'url': url,
       'thumbnailUrl': thumbnailUrl,
       'caption': caption,
+      'overallComment': overallComment,
       'uploadedByUid': uploadedByUid,
       'uploadedByName': uploadedByName,
       'uploadedAt': Timestamp.fromDate(uploadedAt),
@@ -68,6 +82,7 @@ class GalleryMedia {
     String? url,
     String? thumbnailUrl,
     String? caption,
+    String? overallComment,
     String? uploadedByUid,
     String? uploadedByName,
     DateTime? uploadedAt,
@@ -81,6 +96,7 @@ class GalleryMedia {
       url: url ?? this.url,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       caption: caption ?? this.caption,
+      overallComment: overallComment ?? this.overallComment,
       uploadedByUid: uploadedByUid ?? this.uploadedByUid,
       uploadedByName: uploadedByName ?? this.uploadedByName,
       uploadedAt: uploadedAt ?? this.uploadedAt,

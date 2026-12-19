@@ -142,7 +142,7 @@ class _AdminScreenState extends State<AdminScreen> {
           context,
           MaterialPageRoute(builder: (_) => const ManageNoticesScreen()),
         );
-      case AdminTool.memories:
+      case AdminTool.albums:
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const ManageGalleriesScreen()),
@@ -538,7 +538,7 @@ class _AdminScreenState extends State<AdminScreen> {
                             ),
                             _buildSquareButton(
                               icon: Icons.photo_library,
-                              label: 'Memories',
+                              label: 'Albums',
                               color: colorScheme.primary,
                               onTap: () {
                                 Navigator.push(
@@ -774,7 +774,7 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
               const SizedBox(height: 16),
               
-              // Manage Memories Details
+              // Manage Albums Details
               Card(
                 elevation: 2,
                 shape: RoundedRectangleBorder(
@@ -795,7 +795,7 @@ class _AdminScreenState extends State<AdminScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Manage Memories',
+                              'Manage Albums',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
@@ -804,7 +804,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Create photo galleries, manage member contributions, and preserve cherished memories together.',
+                        'Create photo albums, manage member contributions, and collect photos and videos together.',
                         style: TextStyle(
                           color: Colors.grey.shade700,
                           fontSize: 14,

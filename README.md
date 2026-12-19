@@ -1,6 +1,6 @@
 # Prarobdho 95
 
-Alumni network app for the Prarobdho 95 university batch. Directory, profiles, posts, memories, notifications, and calling.
+Alumni network app for the Prarobdho 95 university batch. Directory, profiles, posts, albums, notifications, and calling.
 
 Forked from [ndc95](https://github.com/nayeem-ahmad/ndc95) and rebranded for this batch.
 

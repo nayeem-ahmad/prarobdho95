@@ -26,6 +26,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
   DateTime? _selectedDate;
   String? _coverImageUrl;
   bool _isPublished = false;
+  bool _allowContributions = true;
 
   bool get _isEditMode => widget.gallery != null;
 
@@ -39,6 +40,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
     _selectedDate = widget.gallery?.occasionDate;
     _coverImageUrl = widget.gallery?.coverImageUrl;
     _isPublished = widget.gallery?.isPublished ?? false;
+    _allowContributions = widget.gallery?.allowContributions ?? true;
   }
 
   @override
@@ -193,6 +195,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
           'occasionDate': _selectedDate,
           'tags': tags,
           'isPublished': _isPublished,
+          'allowContributions': _allowContributions,
         };
 
         final success = await GalleryService.updateGallery(widget.gallery!.id, updates);
@@ -201,7 +204,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
           Navigator.pop(context, true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Gallery updated successfully!'),
+              content: Text('Album updated successfully!'),
               backgroundColor: Colors.green,
             ),
           );
@@ -218,6 +221,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
           createdByName: userName,
           createdAt: DateTime.now(),
           isPublished: _isPublished,
+          allowContributions: _allowContributions,
           tags: tags,
         );
 
@@ -227,7 +231,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
           Navigator.pop(context, true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Gallery created successfully!'),
+              content: Text('Album created successfully!'),
               backgroundColor: Colors.green,
             ),
           );
@@ -273,7 +277,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      _isEditMode ? 'Edit Gallery' : 'Create New Gallery',
+                      _isEditMode ? 'Edit Album' : 'Create New Album',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -302,7 +306,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
                       TextFormField(
                         controller: _titleController,
                         decoration: const InputDecoration(
-                          labelText: 'Gallery Title *',
+                          labelText: 'Album Title *',
                           hintText: 'e.g., Annual Reunion 2024',
                           prefixIcon: Icon(Icons.title),
                           border: OutlineInputBorder(),
@@ -321,7 +325,7 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
                         controller: _descriptionController,
                         decoration: const InputDecoration(
                           labelText: 'Description',
-                          hintText: 'Describe this memory...',
+                          hintText: 'Describe this album...',
                           prefixIcon: Icon(Icons.description),
                           border: OutlineInputBorder(),
                         ),
@@ -418,9 +422,23 @@ class _GalleryEditorDialogState extends State<GalleryEditorDialog> {
                             _isPublished = value ?? false;
                           });
                         },
-                        title: const Text('Publish Gallery'),
-                        subtitle: const Text('Members can view and contribute'),
+                        title: const Text('Publish Album'),
+                        subtitle: const Text('Visible to members'),
                         controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      SwitchListTile(
+                        key: const Key('album-allow-contributions'),
+                        value: _allowContributions,
+                        onChanged: (value) {
+                          setState(() {
+                            _allowContributions = value;
+                          });
+                        },
+                        title: const Text(
+                          'Allow members to add photos and videos',
+                        ),
+                        subtitle: const Text('Admins can always add files'),
+                        contentPadding: EdgeInsets.zero,
                       ),
                     ],
                   ),

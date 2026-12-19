@@ -4,18 +4,40 @@ import '../services/gallery_service.dart';
 import 'gallery_detail_screen.dart';
 import '../theme/app_theme.dart';
 
-class MemoriesScreen extends StatelessWidget {
-  const MemoriesScreen({super.key});
+class AlbumsScreen extends StatelessWidget {
+  const AlbumsScreen({
+    super.key,
+    this.embedded = false,
+    this.onClose,
+    this.galleries,
+  });
+
+  final bool embedded;
+  final VoidCallback? onClose;
+  final List<Gallery>? galleries;
 
   String _formatDate(DateTime date) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    final body = Container(
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -25,75 +47,104 @@ class MemoriesScreen extends StatelessWidget {
           ],
         ),
       ),
-      child: StreamBuilder<List<Gallery>>(
-          stream: GalleryService.streamPublishedGalleries(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Error loading galleries',
-                      style: TextStyle(fontSize: 18, color: Colors.grey.shade700),
+      child: galleries != null
+          ? _buildList(context, galleries!)
+          : StreamBuilder<List<Gallery>>(
+              stream: GalleryService.streamPublishedGalleries(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 64,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading albums',
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          snapshot.error.toString(),
+                          style: TextStyle(color: Colors.grey.shade600),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      snapshot.error.toString(),
-                      style: TextStyle(color: Colors.grey.shade600),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              );
-            }
+                  );
+                }
 
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-            final galleries = snapshot.data!;
-
-            if (galleries.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.photo_library_outlined, size: 100, color: Colors.grey.shade300),
-                    const SizedBox(height: 24),
-                    Text(
-                      'No Memories Yet',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Check back later for photo galleries!',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: galleries.length,
-              itemBuilder: (context, index) {
-                final gallery = galleries[index];
-                return _buildGalleryCard(context, gallery);
+                return _buildList(context, snapshot.data!);
               },
-            );
-          },
+            ),
+    );
+
+    if (embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Albums'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: onClose ?? () => Navigator.pop(context),
         ),
+      ),
+      body: body,
+    );
+  }
+
+  Widget _buildList(BuildContext context, List<Gallery> albums) {
+    if (albums.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.photo_library_outlined,
+              size: 100,
+              color: Colors.grey.shade300,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'No albums yet',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Check back later for photo albums!',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: albums.length,
+      itemBuilder: (context, index) {
+        return _buildGalleryCard(context, albums[index]);
+      },
     );
   }
 
@@ -116,7 +167,6 @@ class MemoriesScreen extends StatelessWidget {
           height: 140,
           child: Row(
             children: [
-              // Cover image on the left
               SizedBox(
                 width: 140,
                 child: Stack(
@@ -129,7 +179,7 @@ class MemoriesScreen extends StatelessWidget {
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
                             color: AppTheme.primaryLight,
-                            child: Icon(
+                            child: const Icon(
                               Icons.broken_image,
                               size: 48,
                               color: AppTheme.primaryMedium,
@@ -140,20 +190,21 @@ class MemoriesScreen extends StatelessWidget {
                     else
                       Container(
                         color: AppTheme.primaryLight,
-                        child: Icon(
+                        child: const Icon(
                           Icons.photo_library_outlined,
                           size: 48,
                           color: AppTheme.primaryMedium,
                         ),
                       ),
-
-                    // Media count badge
                     if (gallery.mediaCount > 0)
                       Positioned(
                         top: 8,
                         right: 8,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withOpacity(0.7),
                             borderRadius: BorderRadius.circular(12),
@@ -161,7 +212,11 @@ class MemoriesScreen extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.photo, size: 14, color: Colors.white),
+                              const Icon(
+                                Icons.photo,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 '${gallery.mediaCount}',
@@ -178,8 +233,6 @@ class MemoriesScreen extends StatelessWidget {
                   ],
                 ),
               ),
-
-              // Gallery info on the right
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -199,7 +252,11 @@ class MemoriesScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Icon(Icons.event, size: 16, color: Colors.grey.shade600),
+                          Icon(
+                            Icons.event,
+                            size: 16,
+                            color: Colors.grey.shade600,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -217,7 +274,11 @@ class MemoriesScreen extends StatelessWidget {
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            Icon(Icons.people, size: 16, color: Colors.grey.shade600),
+                            Icon(
+                              Icons.people,
+                              size: 16,
+                              color: Colors.grey.shade600,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               '${gallery.contributorsCount} contributors',

@@ -10,6 +10,7 @@ class Gallery {
   final String createdByName;
   final DateTime createdAt;
   final bool isPublished;
+  final bool allowContributions;
   final int contributorsCount;
   final int mediaCount;
   final List<String> tags;
@@ -24,27 +25,39 @@ class Gallery {
     required this.createdByName,
     required this.createdAt,
     required this.isPublished,
+    this.allowContributions = true,
     this.contributorsCount = 0,
     this.mediaCount = 0,
     this.tags = const [],
   });
 
-  factory Gallery.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  static DateTime _readDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  factory Gallery.fromMap(String id, Map<String, dynamic>? data) {
+    final map = data ?? {};
     return Gallery(
-      id: doc.id,
-      title: data['title'] ?? '',
-      description: data['description'] ?? '',
-      occasionDate: (data['occasionDate'] as Timestamp).toDate(),
-      coverImageUrl: data['coverImageUrl'],
-      createdByUid: data['createdByUid'] ?? '',
-      createdByName: data['createdByName'] ?? '',
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
-      isPublished: data['isPublished'] ?? false,
-      contributorsCount: data['contributorsCount'] ?? 0,
-      mediaCount: data['mediaCount'] ?? 0,
-      tags: List<String>.from(data['tags'] ?? []),
+      id: id,
+      title: map['title'] ?? '',
+      description: map['description'] ?? '',
+      occasionDate: _readDate(map['occasionDate']),
+      coverImageUrl: map['coverImageUrl'],
+      createdByUid: map['createdByUid'] ?? '',
+      createdByName: map['createdByName'] ?? '',
+      createdAt: _readDate(map['createdAt']),
+      isPublished: map['isPublished'] ?? false,
+      allowContributions: map['allowContributions'] != false,
+      contributorsCount: map['contributorsCount'] ?? 0,
+      mediaCount: map['mediaCount'] ?? 0,
+      tags: List<String>.from(map['tags'] ?? []),
     );
+  }
+
+  factory Gallery.fromFirestore(DocumentSnapshot doc) {
+    return Gallery.fromMap(doc.id, doc.data() as Map<String, dynamic>?);
   }
 
   Map<String, dynamic> toFirestore() {
@@ -57,11 +70,15 @@ class Gallery {
       'createdByName': createdByName,
       'createdAt': Timestamp.fromDate(createdAt),
       'isPublished': isPublished,
+      'allowContributions': allowContributions,
       'contributorsCount': contributorsCount,
       'mediaCount': mediaCount,
       'tags': tags,
     };
   }
+
+  bool canUpload({required bool isAdmin}) =>
+      isPublished && (isAdmin || allowContributions);
 
   Gallery copyWith({
     String? id,
@@ -73,6 +90,7 @@ class Gallery {
     String? createdByName,
     DateTime? createdAt,
     bool? isPublished,
+    bool? allowContributions,
     int? contributorsCount,
     int? mediaCount,
     List<String>? tags,
@@ -87,6 +105,7 @@ class Gallery {
       createdByName: createdByName ?? this.createdByName,
       createdAt: createdAt ?? this.createdAt,
       isPublished: isPublished ?? this.isPublished,
+      allowContributions: allowContributions ?? this.allowContributions,
       contributorsCount: contributorsCount ?? this.contributorsCount,
       mediaCount: mediaCount ?? this.mediaCount,
       tags: tags ?? this.tags,

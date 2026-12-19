@@ -5,13 +5,14 @@ void main() {
   group('member', () {
     const nav = HomeNav(hasAdminAccess: false);
 
-    test('web tabs are Home, Directory, Messages, Feedback', () {
+    test('web tabs are Home, Directory, Messages, Albums, Feedback', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
           HomeNavTab.messages,
+          HomeNavTab.albums,
           HomeNavTab.feedback,
         ],
       );
@@ -40,7 +41,15 @@ void main() {
       expect(nav.webTabAt(1), HomeNavTab.directory);
       expect(nav.webTabAt(2), HomeNavTab.messages);
       expect(nav.webTitle(2), 'Messages');
-      expect(nav.webTabAt(3), HomeNavTab.feedback);
+      expect(nav.webTabAt(3), HomeNavTab.albums);
+      expect(nav.webTitle(3), 'Albums');
+      expect(nav.webTabAt(4), HomeNavTab.feedback);
+    });
+
+    test('Albums is a web tab and not a mobile tab', () {
+      expect(nav.webTabs, contains(HomeNavTab.albums));
+      expect(nav.mobileTabs, isNot(contains(HomeNavTab.albums)));
+      expect(nav.mobileIndexOf(HomeNavTab.albums), 0);
     });
 
     test('Updates is not a tab and indexes as Home', () {
@@ -54,13 +63,14 @@ void main() {
   group('admin', () {
     const nav = HomeNav(hasAdminAccess: true);
 
-    test('web tabs keep Home, Directory, Messages, Feedback, Admin', () {
+    test('web tabs keep Home, Directory, Messages, Albums, Feedback, Admin', () {
       expect(
         nav.webTabs,
         [
           HomeNavTab.home,
           HomeNavTab.directory,
           HomeNavTab.messages,
+          HomeNavTab.albums,
           HomeNavTab.feedback,
           HomeNavTab.admin,
         ],
@@ -86,6 +96,7 @@ void main() {
       expect(nav.showCreatePostOnWeb(2), isFalse);
       expect(nav.showCreatePostOnWeb(3), isFalse);
       expect(nav.showCreatePostOnWeb(4), isFalse);
+      expect(nav.showCreatePostOnWeb(5), isFalse);
     });
 
     test('mobile index 1 is the Post action', () {
@@ -115,6 +126,7 @@ void main() {
         [
           HomeNavTab.home,
           HomeNavTab.directory,
+          HomeNavTab.albums,
           HomeNavTab.feedback,
         ],
       );
