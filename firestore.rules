@@ -633,6 +633,39 @@ service cloud.firestore {
       }
     }
 
+    match /family/{userId} {
+      function validFamily(data) {
+        return data.spouseName is string
+               && data.spouseName.size() <= 80
+               && data.childrenNames is list
+               && data.childrenNames.size() <= 12
+               && data.visibleToSelf is bool
+               && data.visibleToFriends is bool;
+      }
+
+      allow get: if isAdmin()
+                 || (isOwner(userId) && resource.data.visibleToSelf == true)
+                 || (isApproved() && resource.data.visibleToFriends == true);
+
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && validFamily(request.resource.data);
+
+      allow update: if validFamily(request.resource.data)
+                    && (
+                      isAdmin()
+                      || (
+                        isOwner(userId)
+                        && resource.data.visibleToSelf == true
+                        && request.resource.data.visibleToSelf == true
+                        && request.resource.data.visibleToFriends
+                             == resource.data.visibleToFriends
+                      )
+                    );
+
+      allow delete: if isAdmin();
+    }
+
     // Default rule: deny all access not explicitly allowed
     match /{document=**} {
       allow read, write: if false;

@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import '../services/firebase_service.dart';
-import '../services/feed_activity_service.dart';
 import '../constants/profile_constants.dart';
+import '../models/family_info.dart';
+import '../services/family_service.dart';
+import '../services/feed_activity_service.dart';
+import '../services/firebase_service.dart';
+import '../services/role_service.dart';
+import '../widgets/family_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -53,6 +57,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isUploadingImage = false;
   String? _currentPhotoUrl;
   Map<String, dynamic>? _loadedProfile;
+  FamilyInfo _family = const FamilyInfo();
+  bool _isAdmin = false;
 
   @override
   void initState() {
@@ -143,6 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _loadedProfile = Map<String, dynamic>.from(data);
             _isLoading = false;
           });
+          await _loadFamily(user.uid);
         } else {
           setState(() => _isLoading = false);
         }
@@ -156,6 +163,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     }
   }
+
+  Future<void> _loadFamily(String uid) async {
+    final isAdmin =
+        await RoleService.isAdmin() || await RoleService.isSuperAdmin();
+    final family = await FamilyService.get(uid);
+    if (!mounted) return;
+    setState(() {
+      _isAdmin = isAdmin;
+      _family = family;
+    });
+  }
+
+  bool get _familyCanRead => FamilyAccess.canRead(
+        isAdmin: _isAdmin,
+        isOwner: true,
+        exists: _family.exists,
+        visibleToSelf: _family.visibleToSelf,
+        visibleToFriends: _family.visibleToFriends,
+      );
+
+  bool get _familyCanEditDetails => FamilyAccess.canEditDetails(
+        isAdmin: _isAdmin,
+        isOwner: true,
+        exists: _family.exists,
+        visibleToSelf: _family.visibleToSelf,
+      );
 
   // Normalize blood group values from old format (O+ve) to new format (O+)
   String? _normalizeBloodGroup(String? value) {
@@ -394,6 +427,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           data: after,
         );
 
+        if (_familyCanEditDetails && _family.shouldPersist) {
+          await FamilyService.save(
+            uid: user.uid,
+            family: _family.copyWith(uid: user.uid),
+            updatedBy: user.uid,
+          );
+        }
+
         await FeedActivityService.recordProfileUpdate(
           uid: user.uid,
           name: user.displayName ??
@@ -581,6 +622,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               const SizedBox(height: 16),
+
+              if (_familyCanRead)
+                FamilyCard(
+                  key: ValueKey('family-${_family.uid}-${_family.exists}'),
+                  family: _family,
+                  editing: _familyCanEditDetails,
+                  showVisibility: FamilyAccess.canEditVisibility(isAdmin: _isAdmin),
+                  onChanged: (value) => setState(() => _family = value),
+                ),
+              if (_familyCanRead) const SizedBox(height: 16),
 
               // Contact Information Section
               _buildSectionCard(

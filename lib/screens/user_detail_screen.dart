@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../models/app_settings.dart';
+import '../models/family_info.dart';
 import '../services/app_settings_service.dart';
+import '../services/family_service.dart';
 import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
 import '../services/feed_activity_service.dart';
@@ -14,6 +16,7 @@ import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
 import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
+import '../widgets/family_card.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -67,6 +70,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   String? _selectedPoloSize;
   late Map<String, dynamic> _loadedProfile;
   String? _currentPhotoUrl;
+  FamilyInfo _family = const FamilyInfo();
 
   @override
   void initState() {
@@ -76,6 +80,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     _canEditOthers = widget.canEditOthers;
     _isEditing = widget.initialEditing && _canEdit;
     _resolveEditPermission();
+    _loadFamily();
+  }
+
+  Future<void> _loadFamily() async {
+    final family = await FamilyService.get(widget.userId);
+    if (!mounted) return;
+    setState(() => _family = family);
   }
 
   void _initializeControllers() {
@@ -186,6 +197,26 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 
   bool get _canEdit =>
       _canEditOthers || _isSuperAdmin() || _isCurrentUser();
+
+  bool get _isAdminViewer => _canEditOthers || _isSuperAdmin();
+
+  bool get _familyCanRead => FamilyAccess.canRead(
+        isAdmin: _isAdminViewer,
+        isOwner: _isCurrentUser(),
+        exists: _family.exists,
+        visibleToSelf: _family.visibleToSelf,
+        visibleToFriends: _family.visibleToFriends,
+      );
+
+  bool get _familyCanEditDetails => FamilyAccess.canEditDetails(
+        isAdmin: _isAdminViewer,
+        isOwner: _isCurrentUser(),
+        exists: _family.exists,
+        visibleToSelf: _family.visibleToSelf,
+      );
+
+  bool get _familyShowVisibility =>
+      FamilyAccess.canEditVisibility(isAdmin: _isAdminViewer);
 
   Future<void> _resolveEditPermission() async {
     if (_canEditOthers) return;
@@ -369,6 +400,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       }
 
       await FirebaseService.updateUserProfile(uid: widget.userId, data: updates);
+
+      if (_familyCanEditDetails && _family.shouldPersist) {
+        await FamilyService.save(
+          uid: widget.userId,
+          family: _family.copyWith(uid: widget.userId),
+          updatedBy: FirebaseService.currentUser?.uid,
+        );
+      }
 
       await FeedActivityService.recordProfileUpdate(
         uid: widget.userId,
@@ -727,6 +766,15 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                     }, Icons.home),
                   ],
                 ),
+
+                if (_familyCanRead)
+                  FamilyCard(
+                    key: ValueKey('family-${_family.uid}-${_family.exists}'),
+                    family: _family,
+                    editing: _isEditing && _familyCanEditDetails,
+                    showVisibility: _familyShowVisibility,
+                    onChanged: (value) => setState(() => _family = value),
+                  ),
 
                 // Contact Information Section
                 _buildSectionCard(

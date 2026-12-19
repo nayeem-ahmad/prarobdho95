@@ -1229,3 +1229,107 @@ test('member can mute self on batch and cannot mute someone else', async () => {
   );
 });
 
+function sampleFamily(extra = {}) {
+  return {
+    spouseName: 'Nadia',
+    childrenNames: ['Amina'],
+    visibleToSelf: false,
+    visibleToFriends: false,
+    ...extra,
+  };
+}
+
+test('admin can create, read, and delete a private family record', async () => {
+  await assertSucceeds(
+    adminDb().collection('family').doc('member2').set(sampleFamily()),
+  );
+  await assertSucceeds(adminDb().collection('family').doc('member2').get());
+  await assertSucceeds(adminDb().collection('family').get());
+  await assertSucceeds(adminDb().collection('family').doc('member2').delete());
+});
+
+test('member and groupAdmin cannot create a family record', async () => {
+  await assertFails(
+    memberDb().collection('family').doc('member1').set(sampleFamily()),
+  );
+  await assertFails(
+    groupAdminDb().collection('family').doc('member2').set(sampleFamily()),
+  );
+});
+
+test('member cannot read another member family when both flags are off', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('family').doc('member2').set(sampleFamily());
+  });
+  await assertFails(memberDb().collection('family').doc('member2').get());
+  await assertFails(member2Db().collection('family').doc('member2').get());
+  await assertFails(groupAdminDb().collection('family').doc('member2').get());
+  await assertFails(memberDb().collection('family').get());
+});
+
+test('owner can read and update details when visibleToSelf, and cannot flip flags', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('family').doc('member1').set(
+      sampleFamily({ visibleToSelf: true }),
+    );
+  });
+  await assertSucceeds(memberDb().collection('family').doc('member1').get());
+  await assertSucceeds(
+    memberDb().collection('family').doc('member1').update({
+      spouseName: 'Nadia Rahman',
+      childrenNames: ['Amina', 'Rahim'],
+    }),
+  );
+  await assertFails(
+    memberDb().collection('family').doc('member1').update({
+      visibleToFriends: true,
+    }),
+  );
+  await assertFails(
+    memberDb().collection('family').doc('member1').update({
+      visibleToSelf: false,
+    }),
+  );
+});
+
+test('classmate can read when visibleToFriends and cannot write', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('family').doc('member2').set(
+      sampleFamily({ visibleToFriends: true }),
+    );
+  });
+  await assertSucceeds(memberDb().collection('family').doc('member2').get());
+  await assertFails(
+    memberDb().collection('family').doc('member2').update({
+      spouseName: 'Hacked',
+    }),
+  );
+  await assertFails(pendingDb().collection('family').doc('member2').get());
+});
+
+test('family writes require short spouse name, children list, and both flags', async () => {
+  await assertFails(
+    adminDb().collection('family').doc('member2').set({
+      spouseName: 'Nadia',
+      childrenNames: ['Amina'],
+      visibleToSelf: false,
+    }),
+  );
+  await assertFails(
+    adminDb().collection('family').doc('member2').set({
+      spouseName: 'N'.repeat(81),
+      childrenNames: ['Amina'],
+      visibleToSelf: false,
+      visibleToFriends: false,
+    }),
+  );
+  await assertFails(
+    adminDb().collection('family').doc('member2').set({
+      spouseName: 'Nadia',
+      childrenNames: Array.from({ length: 13 }, (_, i) => `Child ${i}`),
+      visibleToSelf: false,
+      visibleToFriends: false,
+    }),
+  );
+});
+

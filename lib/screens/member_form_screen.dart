@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/family_info.dart';
+import '../services/family_service.dart';
 import '../services/firebase_service.dart';
 import '../services/feed_activity_service.dart';
+import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
+import '../widgets/family_card.dart';
 
 class MemberFormScreen extends StatefulWidget {
   final String? userId; // null for new member, non-null for editing
   final Map<String, dynamic>? userData; // null for new member
+  final FamilyInfo? initialFamily;
+  final bool? isAdmin;
 
   const MemberFormScreen({
     super.key,
     this.userId,
     this.userData,
+    this.initialFamily,
+    this.isAdmin,
   });
 
   @override
@@ -53,6 +61,8 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   bool get _isEditMode => widget.userId != null;
   String _originalEmail = ''; // To track if email changed
   String _originalStudentId = ''; // To track if student ID changed
+  FamilyInfo _family = const FamilyInfo();
+  bool _isAdmin = false;
 
   // Normalize blood group values from old format (O+ve) to new format (O+)
   String? _normalizeBloodGroup(String? value) {
@@ -76,7 +86,18 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
   @override
   void initState() {
     super.initState();
+    _isAdmin = widget.isAdmin ?? false;
     _initializeControllers();
+    if (widget.isAdmin == null) {
+      _resolveAdmin();
+    }
+  }
+
+  Future<void> _resolveAdmin() async {
+    final isAdmin =
+        await RoleService.isAdmin() || await RoleService.isSuperAdmin();
+    if (!mounted || isAdmin == _isAdmin) return;
+    setState(() => _isAdmin = isAdmin);
   }
 
   void _initializeControllers() {
@@ -113,6 +134,19 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
     
     _originalEmail = widget.userData?['email'] ?? '';
     _originalStudentId = widget.userData?['studentId'] ?? '';
+    _family = widget.initialFamily ??
+        FamilyInfo(uid: widget.userId ?? '');
+    if (widget.initialFamily == null && widget.userId != null) {
+      _loadFamily();
+    }
+  }
+
+  Future<void> _loadFamily() async {
+    final uid = widget.userId;
+    if (uid == null) return;
+    final family = await FamilyService.get(uid);
+    if (!mounted) return;
+    setState(() => _family = family);
   }
 
   @override
@@ -294,6 +328,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
             .doc(widget.userId)
             .update(memberData);
 
+        if (_isAdmin && _family.shouldPersist) {
+          await FamilyService.save(
+            uid: widget.userId!,
+            family: _family.copyWith(uid: widget.userId),
+            updatedBy: FirebaseService.currentUser?.uid,
+          );
+        }
+
         await FeedActivityService.recordProfileUpdate(
           uid: widget.userId!,
           name: _displayNameController.text.trim(),
@@ -331,6 +373,14 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
           newMemberId = docRef.id;
         }
         
+        if (_isAdmin && _family.shouldPersist) {
+          await FamilyService.save(
+            uid: newMemberId,
+            family: _family.copyWith(uid: newMemberId),
+            updatedBy: FirebaseService.currentUser?.uid,
+          );
+        }
+
         await FeedActivityService.recordJoined(
           uid: newMemberId,
           name: _displayNameController.text.trim(),
@@ -483,6 +533,17 @@ class _MemberFormScreenState extends State<MemberFormScreen> {
               ),
               
               const SizedBox(height: 24),
+
+              if (_isAdmin) ...[
+                FamilyCard(
+                  key: ValueKey('family-${_family.uid}-${_family.exists}'),
+                  family: _family,
+                  editing: true,
+                  showVisibility: true,
+                  onChanged: (value) => setState(() => _family = value),
+                ),
+                const SizedBox(height: 24),
+              ],
               
               // Contact Information Section
               _buildSectionHeader('Contact Information', Icons.contact_phone),
