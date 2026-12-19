@@ -39,20 +39,28 @@ void main() {
     expect(find.text('Add child'), findsNothing);
   });
 
-  testWidgets('view mode lists spouse and children', (tester) async {
+  testWidgets('view mode lists spouse and child details', (tester) async {
+    const child = FamilyChild(
+      name: 'Amina',
+      gender: 'daughter',
+      birthYear: 2014,
+    );
     await tester.pumpWidget(
       _host(
         const FamilyInfo(
           uid: 'u1',
           spouseName: 'Nadia',
-          childrenNames: ['Amina', 'Rahim'],
+          children: [child, FamilyChild(name: 'Rahim')],
         ),
       ),
     );
 
     expect(find.text('No family info recorded'), findsNothing);
     expect(find.text('Nadia'), findsOneWidget);
-    expect(find.text('Amina'), findsOneWidget);
+    expect(
+      find.text(child.displayLine(nowYear: DateTime.now().year)),
+      findsOneWidget,
+    );
     expect(find.text('Rahim'), findsOneWidget);
   });
 
@@ -67,7 +75,25 @@ void main() {
     expect(find.text('Add child'), findsOneWidget);
   });
 
-  testWidgets('add child emits a new empty name', (tester) async {
+  testWidgets('editing shows gender and year of birth', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        const FamilyInfo(
+          uid: 'u1',
+          children: [FamilyChild(name: 'Amina')],
+        ),
+        editing: true,
+      ),
+    );
+
+    expect(find.byKey(const Key('family-child-0')), findsOneWidget);
+    expect(find.byKey(const Key('family-child-gender-0')), findsOneWidget);
+    expect(find.byKey(const Key('family-child-year-0')), findsOneWidget);
+    expect(find.text('Gender'), findsOneWidget);
+    expect(find.text('Year of birth'), findsOneWidget);
+  });
+
+  testWidgets('add child emits a new empty FamilyChild', (tester) async {
     FamilyInfo? latest;
     await tester.pumpWidget(
       _host(
@@ -81,7 +107,10 @@ void main() {
     await tester.pump();
 
     expect(latest, isNotNull);
-    expect(latest!.childrenNames, ['']);
+    expect(latest!.children, hasLength(1));
+    expect(latest!.children.single.name, '');
+    expect(latest!.children.single.gender, '');
+    expect(latest!.children.single.birthYear, isNull);
   });
 
   testWidgets('visibility switches are admin-only', (tester) async {

@@ -1232,7 +1232,7 @@ test('member can mute self on batch and cannot mute someone else', async () => {
 function sampleFamily(extra = {}) {
   return {
     spouseName: 'Nadia',
-    childrenNames: ['Amina'],
+    children: [{ name: 'Amina', gender: 'daughter', birthYear: 2014 }],
     visibleToSelf: false,
     visibleToFriends: false,
     ...extra,
@@ -1277,7 +1277,10 @@ test('owner can read and update details when visibleToSelf, and cannot flip flag
   await assertSucceeds(
     memberDb().collection('family').doc('member1').update({
       spouseName: 'Nadia Rahman',
-      childrenNames: ['Amina', 'Rahim'],
+      children: [
+        { name: 'Amina', gender: 'daughter', birthYear: 2014 },
+        { name: 'Rahim', gender: 'son' },
+      ],
     }),
   );
   await assertFails(
@@ -1311,14 +1314,14 @@ test('family writes require short spouse name, children list, and both flags', a
   await assertFails(
     adminDb().collection('family').doc('member2').set({
       spouseName: 'Nadia',
-      childrenNames: ['Amina'],
+      children: [{ name: 'Amina', gender: 'daughter' }],
       visibleToSelf: false,
     }),
   );
   await assertFails(
     adminDb().collection('family').doc('member2').set({
       spouseName: 'N'.repeat(81),
-      childrenNames: ['Amina'],
+      children: [{ name: 'Amina', gender: 'daughter' }],
       visibleToSelf: false,
       visibleToFriends: false,
     }),
@@ -1326,10 +1329,39 @@ test('family writes require short spouse name, children list, and both flags', a
   await assertFails(
     adminDb().collection('family').doc('member2').set({
       spouseName: 'Nadia',
-      childrenNames: Array.from({ length: 13 }, (_, i) => `Child ${i}`),
+      children: Array.from({ length: 13 }, (_, i) => ({
+        name: `Child ${i}`,
+        gender: '',
+      })),
       visibleToSelf: false,
       visibleToFriends: false,
     }),
+  );
+});
+
+test('family allows twelve valid children', async () => {
+  await assertSucceeds(
+    adminDb().collection('family').doc('member2').set(sampleFamily({
+      children: Array.from({ length: 12 }, (_, i) => ({
+        name: `Child ${i}`,
+        gender: i % 2 ? 'son' : 'daughter',
+        birthYear: 2000 + i,
+      })),
+    })),
+  );
+});
+
+test('family child maps reject bad gender and birth year', async () => {
+  await assertSucceeds(adminDb().collection('family').doc('member2').set(sampleFamily()));
+  await assertFails(
+    adminDb().collection('family').doc('member2').set(sampleFamily({
+      children: [{ name: 'Amina', gender: 'other' }],
+    })),
+  );
+  await assertFails(
+    adminDb().collection('family').doc('member2').set(sampleFamily({
+      children: [{ name: 'Amina', gender: 'daughter', birthYear: 1979 }],
+    })),
   );
 });
 

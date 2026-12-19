@@ -634,11 +634,43 @@ service cloud.firestore {
     }
 
     match /family/{userId} {
+      function validChild(item) {
+        return item is map
+               && item.name is string
+               && item.name.size() <= 80
+               && item.gender is string
+               && (item.gender == ''
+                   || item.gender == 'son'
+                   || item.gender == 'daughter')
+               && (
+                 !('birthYear' in item)
+                 || (item.birthYear is int
+                     && item.birthYear >= 1980
+                     && item.birthYear <= 2100)
+               );
+      }
+
+      function validChildren(list) {
+        return list is list
+               && list.size() <= 12
+               && (list.size() < 1 || validChild(list[0]))
+               && (list.size() < 2 || validChild(list[1]))
+               && (list.size() < 3 || validChild(list[2]))
+               && (list.size() < 4 || validChild(list[3]))
+               && (list.size() < 5 || validChild(list[4]))
+               && (list.size() < 6 || validChild(list[5]))
+               && (list.size() < 7 || validChild(list[6]))
+               && (list.size() < 8 || validChild(list[7]))
+               && (list.size() < 9 || validChild(list[8]))
+               && (list.size() < 10 || validChild(list[9]))
+               && (list.size() < 11 || validChild(list[10]))
+               && (list.size() < 12 || validChild(list[11]));
+      }
+
       function validFamily(data) {
         return data.spouseName is string
                && data.spouseName.size() <= 80
-               && data.childrenNames is list
-               && data.childrenNames.size() <= 12
+               && validChildren(data.children)
                && data.visibleToSelf is bool
                && data.visibleToFriends is bool;
       }

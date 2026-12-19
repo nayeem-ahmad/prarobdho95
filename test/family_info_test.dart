@@ -2,41 +2,92 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/family_info.dart';
 
 void main() {
+  group('FamilyChild', () {
+    test('ageIn is nowYear minus birthYear', () {
+      const child = FamilyChild(name: 'Amina', birthYear: 2014);
+      expect(child.ageIn(2026), 12);
+      expect(const FamilyChild(name: 'Amina').ageIn(2026), isNull);
+      expect(const FamilyChild(name: 'Amina', birthYear: 2028).ageIn(2026), 0);
+    });
+
+    test('displayLine joins name, gender, and rough age', () {
+      expect(
+        const FamilyChild(
+          name: 'Amina',
+          gender: 'daughter',
+          birthYear: 2014,
+        ).displayLine(nowYear: 2026),
+        'Amina · daughter · ~12',
+      );
+      expect(
+        const FamilyChild(name: 'Rahim').displayLine(nowYear: 2026),
+        'Rahim',
+      );
+    });
+  });
+
   group('FamilyInfo', () {
     test('missing map is empty with both flags off', () {
       final info = FamilyInfo.fromMap('u1', null);
       expect(info.uid, 'u1');
       expect(info.spouseName, '');
-      expect(info.childrenNames, isEmpty);
+      expect(info.children, isEmpty);
       expect(info.visibleToSelf, isFalse);
       expect(info.visibleToFriends, isFalse);
       expect(info.isEmpty, isTrue);
     });
 
-    test('fromMap reads names and flags', () {
+    test('fromMap reads children maps and flags', () {
       final info = FamilyInfo.fromMap('u2', {
         'spouseName': 'Nadia',
-        'childrenNames': ['Amina', 'Rahim'],
+        'children': [
+          {'name': 'Amina', 'gender': 'daughter', 'birthYear': 2014},
+          {'name': 'Rahim', 'gender': 'son'},
+        ],
         'visibleToSelf': true,
         'visibleToFriends': true,
       });
       expect(info.spouseName, 'Nadia');
-      expect(info.childrenNames, ['Amina', 'Rahim']);
+      expect(info.children, hasLength(2));
+      expect(info.children[0].name, 'Amina');
+      expect(info.children[0].gender, 'daughter');
+      expect(info.children[0].birthYear, 2014);
+      expect(info.children[1].name, 'Rahim');
+      expect(info.children[1].gender, 'son');
+      expect(info.children[1].birthYear, isNull);
       expect(info.visibleToSelf, isTrue);
       expect(info.visibleToFriends, isTrue);
       expect(info.isEmpty, isFalse);
     });
 
-    test('toMap writes sanitized children and caps', () {
+    test('fromMap falls back to childrenNames strings', () {
+      final info = FamilyInfo.fromMap('u2', {
+        'spouseName': 'Nadia',
+        'childrenNames': ['Amina', 'Rahim'],
+      });
+      expect(info.children.map((c) => c.name), ['Amina', 'Rahim']);
+      expect(info.children.every((c) => c.gender.isEmpty), isTrue);
+      expect(info.children.every((c) => c.birthYear == null), isTrue);
+    });
+
+    test('toMap writes sanitized children and not childrenNames', () {
       final info = FamilyInfo(
         uid: 'u3',
         spouseName: '  Nadia  ',
-        childrenNames: [' Amina ', '', 'Rahim', '   '],
+        children: const [
+          FamilyChild(name: ' Amina ', gender: 'daughter', birthYear: 2014),
+          FamilyChild(name: ''),
+          FamilyChild(name: 'Rahim', gender: 'other', birthYear: 1979),
+        ],
         visibleToSelf: true,
       );
       final map = info.toMap();
       expect(map['spouseName'], 'Nadia');
-      expect(map['childrenNames'], ['Amina', 'Rahim']);
+      expect(map.containsKey('childrenNames'), isFalse);
+      expect(map['children'], [
+        {'name': 'Amina', 'gender': 'daughter', 'birthYear': 2014},
+        {'name': 'Rahim', 'gender': ''},
+      ]);
       expect(map['visibleToSelf'], isTrue);
       expect(map['visibleToFriends'], isFalse);
     });
@@ -66,12 +117,12 @@ void main() {
       const info = FamilyInfo(uid: 'u4', spouseName: 'A');
       final next = info.copyWith(
         spouseName: 'B',
-        childrenNames: const ['C'],
+        children: const [FamilyChild(name: 'C')],
         visibleToFriends: true,
       );
       expect(next.uid, 'u4');
       expect(next.spouseName, 'B');
-      expect(next.childrenNames, ['C']);
+      expect(next.children.single.name, 'C');
       expect(next.visibleToSelf, isFalse);
       expect(next.visibleToFriends, isTrue);
     });

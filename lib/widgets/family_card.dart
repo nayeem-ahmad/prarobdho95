@@ -86,10 +86,11 @@ class FamilyCard extends StatelessWidget {
     if (family.spouseName.trim().isNotEmpty) {
       children.add(_readRow(Icons.favorite_outline, family.spouseName.trim()));
     }
-    for (final name in family.childrenNames) {
-      final trimmed = name.trim();
-      if (trimmed.isEmpty) continue;
-      children.add(_readRow(Icons.child_care_outlined, trimmed));
+    final nowYear = DateTime.now().year;
+    for (final child in family.children) {
+      final line = child.displayLine(nowYear: nowYear);
+      if (line.isEmpty) continue;
+      children.add(_readRow(Icons.child_care_outlined, line));
     }
     return children;
   }
@@ -105,6 +106,12 @@ class FamilyCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _replaceChild(int index, FamilyChild child) {
+    final next = [...family.children];
+    next[index] = child;
+    onChanged(family.copyWith(children: next));
   }
 
   List<Widget> _editFields() {
@@ -124,18 +131,15 @@ class FamilyCard extends StatelessWidget {
         ),
       ),
     ];
-    for (var i = 0; i < family.childrenNames.length; i++) {
+    for (var i = 0; i < family.children.length; i++) {
+      final child = family.children[i];
       fields.add(const SizedBox(height: 12));
       fields.add(
         TextFormField(
           key: Key('family-child-$i'),
-          initialValue: family.childrenNames[i],
+          initialValue: child.name,
           enabled: enabled,
-          onChanged: (value) {
-            final next = [...family.childrenNames];
-            next[i] = value;
-            onChanged(family.copyWith(childrenNames: next));
-          },
+          onChanged: (value) => _replaceChild(i, child.copyWith(name: value)),
           inputFormatters: [
             LengthLimitingTextInputFormatter(FamilyInfo.childNameMaxLength),
           ],
@@ -148,15 +152,70 @@ class FamilyCard extends StatelessWidget {
               tooltip: 'Remove child',
               icon: const Icon(Icons.close),
               onPressed: () {
-                final next = [...family.childrenNames]..removeAt(i);
-                onChanged(family.copyWith(childrenNames: next));
+                final next = [...family.children]..removeAt(i);
+                onChanged(family.copyWith(children: next));
               },
             ),
           ),
         ),
       );
+      fields.add(const SizedBox(height: 8));
+      fields.add(
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                key: Key('family-child-gender-$i'),
+                initialValue: FamilyChild.genders.contains(child.gender)
+                    ? child.gender
+                    : '',
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('—')),
+                  DropdownMenuItem(value: 'son', child: Text('Son')),
+                  DropdownMenuItem(value: 'daughter', child: Text('Daughter')),
+                ],
+                onChanged: _canEdit
+                    ? (value) =>
+                          _replaceChild(i, child.copyWith(gender: value ?? ''))
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Gender',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextFormField(
+                key: Key('family-child-year-$i'),
+                initialValue: child.birthYear?.toString() ?? '',
+                enabled: enabled,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                onChanged: (value) {
+                  if (value.trim().isEmpty) {
+                    _replaceChild(i, child.copyWith(clearBirthYear: true));
+                    return;
+                  }
+                  final year = FamilyChild.sanitizeBirthYear(value);
+                  if (year != null) {
+                    _replaceChild(i, child.copyWith(birthYear: year));
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Year of birth',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
-    if (family.childrenNames.length < FamilyInfo.maxChildren) {
+    if (family.children.length < FamilyInfo.maxChildren) {
       fields.add(const SizedBox(height: 8));
       fields.add(
         Align(
@@ -165,7 +224,7 @@ class FamilyCard extends StatelessWidget {
             key: const Key('family-add-child'),
             onPressed: () => onChanged(
               family.copyWith(
-                childrenNames: [...family.childrenNames, ''],
+                children: [...family.children, const FamilyChild()],
               ),
             ),
             icon: const Icon(Icons.add),
