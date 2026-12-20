@@ -12,7 +12,7 @@ void main() {
     expect(AdminTool.members.label, 'Members');
   });
 
-  test('admin chips are Members through Settings in mockup order', () {
+  test('admin chips are Members through Settings then Export Directory', () {
     expect(AdminTool.chipsFor(UserRole.admin), [
       AdminTool.members,
       AdminTool.home,
@@ -20,20 +20,31 @@ void main() {
       AdminTool.albums,
       AdminTool.notifications,
       AdminTool.settings,
+      AdminTool.exportDirectory,
     ]);
     expect(AdminTool.home.label, 'Home');
     expect(AdminTool.notices.label, 'Notices');
     expect(AdminTool.albums.label, 'Albums');
     expect(AdminTool.notifications.label, 'Notifications');
     expect(AdminTool.settings.label, 'Settings');
+    expect(AdminTool.exportDirectory.label, 'Export Directory');
   });
 
-  test('superAdmin adds Import CSV and Clear Data last', () {
+  test('superAdmin adds Export Directory, Import CSV, and Clear Data last', () {
     final chips = AdminTool.chipsFor(UserRole.superAdmin);
-    expect(chips.length, 8);
+    expect(chips.length, 9);
     expect(chips.last, AdminTool.clearData);
     expect(chips[chips.length - 2], AdminTool.importCsv);
+    expect(chips[chips.length - 3], AdminTool.exportDirectory);
+    expect(AdminTool.exportDirectory.label, 'Export Directory');
     expect(AdminTool.importCsv.label, 'Import CSV');
     expect(AdminTool.clearData.label, 'Clear Data');
+  });
+
+  test('groupAdmin has no Export Directory', () {
+    expect(
+      AdminTool.chipsFor(UserRole.groupAdmin),
+      isNot(contains(AdminTool.exportDirectory)),
+    );
   });
 }

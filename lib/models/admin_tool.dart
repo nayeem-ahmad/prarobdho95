@@ -7,6 +7,7 @@ enum AdminTool {
   albums,
   notifications,
   settings,
+  exportDirectory,
   importCsv,
   clearData;
 
@@ -24,6 +25,8 @@ enum AdminTool {
         return 'Notifications';
       case AdminTool.settings:
         return 'Settings';
+      case AdminTool.exportDirectory:
+        return 'Export Directory';
       case AdminTool.importCsv:
         return 'Import CSV';
       case AdminTool.clearData:
@@ -38,6 +41,7 @@ enum AdminTool {
     AdminTool.albums,
     AdminTool.notifications,
     AdminTool.settings,
+    AdminTool.exportDirectory,
   ];
 
   static List<AdminTool> chipsFor(UserRole role) {

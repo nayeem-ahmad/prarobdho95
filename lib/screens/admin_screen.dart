@@ -10,8 +10,11 @@ import '../services/membership_service.dart';
 import '../services/role_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
+import '../utils/directory_export.dart';
+import '../utils/directory_file_saver.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/admin_web_inbox.dart';
+import '../widgets/directory_export_dialog.dart';
 import 'app_settings_screen.dart';
 import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
@@ -34,6 +37,7 @@ class AdminScreen extends StatefulWidget {
     this.onMarkDone,
     this.onOpenTool,
     this.onOpenFeedback,
+    this.onExportDirectory,
   });
 
   final UserRole? role;
@@ -46,6 +50,7 @@ class AdminScreen extends StatefulWidget {
   final Future<void> Function(String id)? onMarkDone;
   final ValueChanged<AdminTool>? onOpenTool;
   final ValueChanged<String>? onOpenFeedback;
+  final Future<void> Function(DirectoryExportFormat format)? onExportDirectory;
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
@@ -55,6 +60,7 @@ class _AdminScreenState extends State<AdminScreen> {
   UserRole? _currentUserRole;
   String? _currentUserGroup;
   bool _isLoadingRole = true;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -121,6 +127,47 @@ class _AdminScreenState extends State<AdminScreen> {
     AppNavigator.go(AppPaths.feedback);
   }
 
+  Future<void> _exportDirectory() async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+    try {
+      final format = await showDirectoryExportDialog(context);
+      if (!mounted || format == null) return;
+      if (widget.onExportDirectory != null) {
+        await widget.onExportDirectory!(format);
+        return;
+      }
+
+      final snap = await FirebaseService.firestore.collection('users').get();
+      final members = DirectoryExport.select(
+        snap.docs.map((doc) => doc.data()),
+      );
+      final file = DirectoryExport.build(
+        members,
+        format,
+        now: DateTime.now(),
+      );
+      await DirectoryFileSaver.save(
+        filename: file.filename,
+        bytes: file.bytes,
+        mimeType: file.mimeType,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Exported ${members.length} members')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export failed: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+
   void _openTool(AdminTool tool) {
     if (widget.onOpenTool != null) {
       widget.onOpenTool!(tool);
@@ -159,6 +206,8 @@ class _AdminScreenState extends State<AdminScreen> {
           context,
           MaterialPageRoute(builder: (_) => const AppSettingsScreen()),
         );
+      case AdminTool.exportDirectory:
+        _exportDirectory();
       case AdminTool.importCsv:
         Navigator.of(context).pushNamed('/admin-import');
       case AdminTool.clearData:
@@ -548,6 +597,13 @@ class _AdminScreenState extends State<AdminScreen> {
                                   ),
                                 );
                               },
+                              width: buttonWidth,
+                            ),
+                            _buildSquareButton(
+                              icon: Icons.download,
+                              label: 'Export Directory',
+                              color: colorScheme.primary,
+                              onTap: () => _openTool(AdminTool.exportDirectory),
                               width: buttonWidth,
                             ),
                           ]);

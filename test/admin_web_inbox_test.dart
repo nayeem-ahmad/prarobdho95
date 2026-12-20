@@ -92,7 +92,12 @@ void main() {
     );
 
     expect(find.byKey(const Key('admin-web-inbox')), findsOneWidget);
+    expect(
+      find.byKey(Key('admin-chip-${AdminTool.exportDirectory.name}')),
+      findsOneWidget,
+    );
     expect(find.byKey(Key('admin-chip-${AdminTool.clearData.name}')), findsOneWidget);
+    expect(find.text('Export Directory'), findsOneWidget);
     expect(find.text('Clear Data'), findsOneWidget);
     expect(find.text('Pending approvals'), findsOneWidget);
     expect(find.text('Ada Lovelace'), findsOneWidget);

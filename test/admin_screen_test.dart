@@ -4,12 +4,14 @@ import 'package:prarobdho95/models/admin_tool.dart';
 import 'package:prarobdho95/models/user_role.dart';
 import 'package:prarobdho95/screens/admin_screen.dart';
 import 'package:prarobdho95/theme/app_theme.dart';
+import 'package:prarobdho95/utils/directory_export.dart';
 
 Future<void> _pump(
   WidgetTester tester, {
   required UserRole role,
   required bool useWebInbox,
   ValueChanged<AdminTool>? onOpenTool,
+  Future<void> Function(DirectoryExportFormat format)? onExportDirectory,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -20,6 +22,7 @@ Future<void> _pump(
         openFeedback: const [],
         useWebInbox: useWebInbox,
         onOpenTool: onOpenTool,
+        onExportDirectory: onExportDirectory,
       ),
     ),
   );
@@ -43,6 +46,24 @@ void main() {
 
     expect(find.text('Admin Actions'), findsOneWidget);
     expect(find.text('Manage All Members'), findsOneWidget);
+    expect(find.text('Export Directory'), findsOneWidget);
+  });
+
+  testWidgets('phone groupAdmin has no Export Directory button', (tester) async {
+    await _pump(tester, role: UserRole.groupAdmin, useWebInbox: false);
+
+    expect(find.text('Export Directory'), findsNothing);
+    expect(find.text('Import CSV'), findsNothing);
+  });
+
+  testWidgets('web admin inbox shows Export Directory chip', (tester) async {
+    await _pump(tester, role: UserRole.admin, useWebInbox: true);
+
+    expect(
+      find.byKey(Key('admin-chip-${AdminTool.exportDirectory.name}')),
+      findsOneWidget,
+    );
+    expect(find.text('Export Directory'), findsOneWidget);
   });
 
   testWidgets('Members chip reports AdminTool.members', (tester) async {
@@ -57,5 +78,24 @@ void main() {
     await tester.tap(find.byKey(Key('admin-chip-${AdminTool.members.name}')));
     await tester.pump();
     expect(opened, AdminTool.members);
+  });
+
+  testWidgets('Export Directory chip then CSV reports csv', (tester) async {
+    DirectoryExportFormat? exported;
+    await _pump(
+      tester,
+      role: UserRole.admin,
+      useWebInbox: true,
+      onExportDirectory: (format) async => exported = format,
+    );
+
+    await tester.tap(
+      find.byKey(Key('admin-chip-${AdminTool.exportDirectory.name}')),
+    );
+    await tester.pump();
+    expect(find.text('Download directory'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('export-directory-csv')));
+    await tester.pump();
+    expect(exported, DirectoryExportFormat.csv);
   });
 }
