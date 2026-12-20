@@ -43,6 +43,12 @@ class CallingService {
     });
   }
 
+  static Future<void> setPresentedAt(String callId) {
+    return _calls.doc(callId).update({
+      'presentedAt': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
   static Future<Map<String, String>> fetchToken(String callId) async {
     final user = FirebaseService.currentUser;
     if (user == null) throw 'Sign in to join a call.';
@@ -124,7 +130,7 @@ class CallingService {
       return;
     }
     final settings = await AppSettingsService.load();
-    if (!settings.callingEnabled) {
+    if (!settings.callingEnabledForClient(isWeb: kIsWeb)) {
       if (context.mounted) {
         _toast(context, 'Calling is turned off.');
       }

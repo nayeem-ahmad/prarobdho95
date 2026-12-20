@@ -119,4 +119,65 @@ void main() {
     expect(formatCallDuration(const Duration(hours: 1, minutes: 2, seconds: 3)),
         '1:02:03');
   });
+
+  test('parses presentedAt and omits it from create payload', () {
+    final withPresent = CallSession.fromFirestore('c1', {
+      'callerId': 'a',
+      'callerName': 'Ada',
+      'calleeId': 'b',
+      'calleeName': 'Bea',
+      'mode': 'voice',
+      'status': 'ringing',
+      'presentedAt': '2026-12-21T12:00:00.000Z',
+    });
+    expect(withPresent.presentedAt, DateTime.utc(2026, 12, 21, 12));
+
+    final payload = CallSession(
+      id: 'c1',
+      callerId: 'a',
+      callerName: 'Ada',
+      calleeId: 'b',
+      calleeName: 'Bea',
+      mode: CallMode.voice,
+      status: CallStatus.ringing,
+      room: CallSession.roomFor('c1'),
+      createdAt: DateTime.utc(2026, 12, 21),
+    ).toCreatePayload();
+    expect(payload.containsKey('presentedAt'), isFalse);
+  });
+
+  test('callerStatusLabel uses presentedAt for ringing and missed', () {
+    CallSession ringing({DateTime? presentedAt, CallStatus status = CallStatus.ringing}) {
+      return CallSession(
+        id: 'c1',
+        callerId: 'a',
+        callerName: 'Ada',
+        calleeId: 'b',
+        calleeName: 'Bea',
+        mode: CallMode.voice,
+        status: status,
+        room: 'prarobdho-c1',
+        createdAt: DateTime.utc(2026, 12, 21),
+        presentedAt: presentedAt,
+      );
+    }
+
+    expect(ringing().callerStatusLabel, 'Calling…');
+    expect(
+      ringing(presentedAt: DateTime.utc(2026, 12, 21, 12)).callerStatusLabel,
+      'Ringing…',
+    );
+    expect(ringing(status: CallStatus.missed).callerStatusLabel, 'Could not reach');
+    expect(
+      ringing(
+        status: CallStatus.missed,
+        presentedAt: DateTime.utc(2026, 12, 21, 12),
+      ).callerStatusLabel,
+      'No answer',
+    );
+    expect(ringing(status: CallStatus.declined).callerStatusLabel, 'Declined');
+    expect(ringing(status: CallStatus.cancelled).callerStatusLabel, 'Cancelled');
+    expect(ringing(status: CallStatus.busy).callerStatusLabel, 'Busy');
+    expect(ringing(status: CallStatus.ended).callerStatusLabel, 'Call ended');
+  });
 }

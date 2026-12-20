@@ -225,6 +225,58 @@ test('member cannot create a call when callingEnabled is false', async () => {
   );
 });
 
+test('member can create a call when app calling is off and web calling is on', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      callingEnabled: false,
+      callingEnabledOnWeb: true,
+    });
+  });
+  await assertSucceeds(
+    memberDb().collection('calls').add(sampleCall('member1', 'member2')),
+  );
+});
+
+test('member cannot create a call when app and web calling are both off', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection('siteContent').doc('settings').set({
+      callingEnabled: false,
+      callingEnabledOnWeb: false,
+    });
+  });
+  await assertFails(
+    memberDb().collection('calls').add(sampleCall('member1', 'member2')),
+  );
+});
+
+test('approved member can write own presence and list presence', async () => {
+  await assertSucceeds(
+    memberDb().collection('presence').doc('member1').set({
+      lastSeen: new Date(),
+    }),
+  );
+  await assertSucceeds(memberDb().collection('presence').get());
+  await assertSucceeds(
+    memberDb().collection('presence').doc('member1').delete(),
+  );
+});
+
+test('member cannot write another member presence', async () => {
+  await assertFails(
+    memberDb().collection('presence').doc('member2').set({
+      lastSeen: new Date(),
+    }),
+  );
+});
+
+test('pending member cannot write presence', async () => {
+  await assertFails(
+    pendingDb().collection('presence').doc('pending1').set({
+      lastSeen: new Date(),
+    }),
+  );
+});
+
 test('admin can create their own post', async () => {
   await assertSucceeds(adminDb().collection('posts').add(samplePost('admin1')));
 });

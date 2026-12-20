@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/utils/directory_columns.dart';
 import 'package:prarobdho95/widgets/directory_web_table.dart';
+import 'package:prarobdho95/widgets/presence_badge.dart';
 
 void main() {
   testWidgets('web directory table shows requested columns and member values', (
@@ -92,6 +93,41 @@ void main() {
     expect(find.byTooltip('Voice Call'), findsNothing);
     expect(find.byTooltip('Video Call'), findsNothing);
     expect(find.byTooltip('View details'), findsOneWidget);
+  });
+
+  testWidgets('shows presence-dot for online member ids', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DirectoryWebTable(
+            users: const [
+              (id: 'u1', data: {'displayName': 'Ada', 'studentId': '950101'}),
+              (
+                id: 'csv_2',
+                data: {
+                  'displayName': 'Bea',
+                  'studentId': '950102',
+                  'mergedToUid': 'u2',
+                },
+              ),
+            ],
+            visibleColumnIds: const {'id'},
+            selectedUserId: null,
+            horizontalController: controller,
+            onlineIds: {'u1'},
+            onView: (_, __) {},
+            onEdit: (_, __) {},
+            onVoiceCall: (_, __) {},
+            onVideoCall: (_, __) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('presence-dot')), findsOneWidget);
   });
 
   testWidgets('shows Message when messaging is enabled', (tester) async {
@@ -316,7 +352,7 @@ void main() {
           .ancestor(of: find.byType(CircleAvatar), matching: find.byType(Row))
           .first,
     );
-    expect(row.children.first, isA<CircleAvatar>());
+    expect(row.children.first, isA<PresenceBadge>());
   });
 
   testWidgets(

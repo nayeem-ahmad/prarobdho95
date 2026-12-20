@@ -221,9 +221,16 @@ class _CallScreenState extends State<CallScreen> {
 
   String _statusLabel() {
     if (_error != null) return _error!;
+    if (widget.isCaller) {
+      if (_call?.status == CallStatus.accepted) {
+        if (_connectedAt != null) return formatCallDuration(_elapsed);
+        return 'Connecting…';
+      }
+      return _call?.callerStatusLabel ?? 'Calling…';
+    }
     switch (_call?.status) {
       case CallStatus.ringing:
-        return widget.isCaller ? 'Calling…' : 'Connecting…';
+        return 'Connecting…';
       case CallStatus.accepted:
         if (_connectedAt != null) return formatCallDuration(_elapsed);
         return 'Connecting…';

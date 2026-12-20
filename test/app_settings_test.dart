@@ -5,6 +5,7 @@ void main() {
   test('empty map equals today defaults', () {
     final settings = AppSettings.fromMap(null);
     expect(settings.callingEnabled, isTrue);
+    expect(settings.callingEnabledOnWeb, isFalse);
     expect(settings.messagingEnabled, isTrue);
     expect(settings.membersCanPost, isFalse);
     expect(settings.sideColumnWidth, 320);
@@ -29,6 +30,7 @@ void main() {
   test('true posting and false calling round-trip', () {
     final settings = AppSettings.fromMap({
       'callingEnabled': false,
+      'callingEnabledOnWeb': true,
       'messagingEnabled': false,
       'membersCanPost': true,
       'sideColumnWidth': 280,
@@ -37,13 +39,47 @@ void main() {
       'threeColumnMinWindowWidth': 1700,
     });
     expect(settings.callingEnabled, isFalse);
+    expect(settings.callingEnabledOnWeb, isTrue);
     expect(settings.messagingEnabled, isFalse);
     expect(settings.membersCanPost, isTrue);
     expect(settings.sideColumnWidth, 280);
     expect(settings.maxFeedColumns, 3);
     expect(AppSettings.fromMap(settings.toMap()).membersCanPost, isTrue);
     expect(AppSettings.fromMap(settings.toMap()).callingEnabled, isFalse);
+    expect(AppSettings.fromMap(settings.toMap()).callingEnabledOnWeb, isTrue);
     expect(AppSettings.fromMap(settings.toMap()).messagingEnabled, isFalse);
+  });
+
+  test('callingEnabledForClient follows app vs web flags', () {
+    final appOnWebOff = AppSettings.fromMap(null);
+    expect(appOnWebOff.callingEnabledForClient(isWeb: false), isTrue);
+    expect(appOnWebOff.callingEnabledForClient(isWeb: true), isFalse);
+    expect(appOnWebOff.callingEnabledAnywhere, isTrue);
+    expect(
+      appOnWebOff.incomingAction(isWeb: true),
+      CallIncomingAction.ignore,
+    );
+    expect(
+      appOnWebOff.incomingAction(isWeb: false),
+      CallIncomingAction.present,
+    );
+
+    final webOn = AppSettings.fromMap({
+      'callingEnabled': false,
+      'callingEnabledOnWeb': true,
+    });
+    expect(webOn.callingEnabledForClient(isWeb: true), isTrue);
+    expect(webOn.callingEnabledForClient(isWeb: false), isFalse);
+    expect(webOn.incomingAction(isWeb: true), CallIncomingAction.present);
+    expect(webOn.incomingAction(isWeb: false), CallIncomingAction.ignore);
+
+    final bothOff = AppSettings.fromMap({
+      'callingEnabled': false,
+      'callingEnabledOnWeb': false,
+    });
+    expect(bothOff.callingEnabledAnywhere, isFalse);
+    expect(bothOff.incomingAction(isWeb: true), CallIncomingAction.markMissed);
+    expect(bothOff.incomingAction(isWeb: false), CallIncomingAction.markMissed);
   });
 
   test('feedback vote limit defaults to 3 and round-trips', () {

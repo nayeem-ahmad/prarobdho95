@@ -28,6 +28,9 @@ void main() {
     await pumpForm(tester);
 
     expect(find.text('Voice & video calling'), findsOneWidget);
+    expect(find.text('On the app (Android & iOS)'), findsOneWidget);
+    expect(find.text('On the web'), findsOneWidget);
+    expect(find.text('Includes browsers on phones.'), findsOneWidget);
     expect(find.text('Messaging'), findsOneWidget);
     expect(find.text('Members can create posts'), findsOneWidget);
     expect(find.text('Feedback votes per member'), findsOneWidget);
@@ -55,8 +58,21 @@ void main() {
     await tester.pump();
 
     expect(saved?.callingEnabled, isFalse);
+    expect(saved?.callingEnabledOnWeb, isFalse);
     expect(saved?.messagingEnabled, isFalse);
     expect(saved?.membersCanPost, isTrue);
+  });
+
+  testWidgets('save sends web calling on', (tester) async {
+    AppSettings? saved;
+    await pumpForm(tester, onSave: (value) => saved = value);
+
+    await tester.tap(find.byKey(const Key('settings-calling-web')));
+    await tester.tap(find.byKey(const Key('settings-save')));
+    await tester.pump();
+
+    expect(saved?.callingEnabled, isTrue);
+    expect(saved?.callingEnabledOnWeb, isTrue);
   });
 
   testWidgets('save sends feedback vote limit from the field', (tester) async {

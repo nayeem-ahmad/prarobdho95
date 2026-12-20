@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/directory_columns.dart';
+import 'presence_badge.dart';
 
 class DirectoryWebTable extends StatelessWidget {
   const DirectoryWebTable({
@@ -26,6 +27,7 @@ class DirectoryWebTable extends StatelessWidget {
     this.callingEnabled = true,
     this.messagingEnabled = true,
     this.canEditOthers = false,
+    this.onlineIds = const {},
   });
 
   final List<({String id, Map<String, dynamic> data})> users;
@@ -46,6 +48,7 @@ class DirectoryWebTable extends StatelessWidget {
   final bool callingEnabled;
   final bool messagingEnabled;
   final bool canEditOthers;
+  final Set<String> onlineIds;
 
   static const double actionWidth = 220;
 
@@ -229,7 +232,15 @@ class DirectoryWebTable extends StatelessWidget {
                                       SizedBox(
                                         width: layout[column.id],
                                         child: column.id == 'id'
-                                            ? _DirectoryIdCell(data: user.data)
+                                            ? _DirectoryIdCell(
+                                                data: user.data,
+                                                online: onlineIds.contains(
+                                                  DirectoryColumns.callTargetId(
+                                                    user.id,
+                                                    user.data,
+                                                  ),
+                                                ),
+                                              )
                                             : Text(
                                                 DirectoryColumns.valueFor(
                                                   column.id,
@@ -453,29 +464,36 @@ class DirectoryColumnPickerButton extends StatelessWidget {
 }
 
 class _DirectoryIdCell extends StatelessWidget {
-  const _DirectoryIdCell({required this.data});
+  const _DirectoryIdCell({
+    required this.data,
+    required this.online,
+  });
 
   final Map<String, dynamic> data;
+  final bool online;
 
   @override
   Widget build(BuildContext context) {
     final photoUrl = DirectoryColumns.photoUrl(data);
     return Row(
       children: [
-        CircleAvatar(
-          radius: 14,
-          backgroundColor: AppTheme.primaryLight,
-          backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-          child: photoUrl == null
-              ? Text(
-                  DirectoryColumns.displayInitial(data),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryColor,
-                  ),
-                )
-              : null,
+        PresenceBadge(
+          online: online,
+          child: CircleAvatar(
+            radius: 14,
+            backgroundColor: AppTheme.primaryLight,
+            backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
+            child: photoUrl == null
+                ? Text(
+                    DirectoryColumns.displayInitial(data),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primaryColor,
+                    ),
+                  )
+                : null,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(

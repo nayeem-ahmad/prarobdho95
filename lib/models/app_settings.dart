@@ -1,3 +1,5 @@
+enum CallIncomingAction { present, ignore, markMissed }
+
 class AppSettings {
   static const defaults = AppSettings();
 
@@ -21,6 +23,7 @@ class AppSettings {
   static const defaultMilestoneDeptStep = 5;
 
   final bool callingEnabled;
+  final bool callingEnabledOnWeb;
   final bool messagingEnabled;
   final bool membersCanPost;
   final double sideColumnWidth;
@@ -42,6 +45,7 @@ class AppSettings {
 
   const AppSettings({
     this.callingEnabled = true,
+    this.callingEnabledOnWeb = false,
     this.messagingEnabled = true,
     this.membersCanPost = false,
     this.sideColumnWidth = 320,
@@ -72,6 +76,7 @@ class AppSettings {
     if (three < two) three = two;
     return AppSettings(
       callingEnabled: data?['callingEnabled'] != false,
+      callingEnabledOnWeb: data?['callingEnabledOnWeb'] == true,
       messagingEnabled: data?['messagingEnabled'] != false,
       membersCanPost: data?['membersCanPost'] == true,
       sideColumnWidth: _clamp(
@@ -125,6 +130,7 @@ class AppSettings {
 
   Map<String, dynamic> toMap() => {
         'callingEnabled': callingEnabled,
+        'callingEnabledOnWeb': callingEnabledOnWeb,
         'messagingEnabled': messagingEnabled,
         'membersCanPost': membersCanPost,
         'sideColumnWidth': sideColumnWidth,
@@ -147,6 +153,7 @@ class AppSettings {
 
   AppSettings copyWith({
     bool? callingEnabled,
+    bool? callingEnabledOnWeb,
     bool? messagingEnabled,
     bool? membersCanPost,
     double? sideColumnWidth,
@@ -168,6 +175,7 @@ class AppSettings {
   }) {
     return AppSettings.fromMap({
       'callingEnabled': callingEnabled ?? this.callingEnabled,
+      'callingEnabledOnWeb': callingEnabledOnWeb ?? this.callingEnabledOnWeb,
       'messagingEnabled': messagingEnabled ?? this.messagingEnabled,
       'membersCanPost': membersCanPost ?? this.membersCanPost,
       'sideColumnWidth': sideColumnWidth ?? this.sideColumnWidth,
@@ -196,6 +204,19 @@ class AppSettings {
       'activityMilestoneDeptStep':
           activityMilestoneDeptStep ?? this.activityMilestoneDeptStep,
     });
+  }
+
+  bool callingEnabledForClient({required bool isWeb}) =>
+      isWeb ? callingEnabledOnWeb : callingEnabled;
+
+  bool get callingEnabledAnywhere => callingEnabled || callingEnabledOnWeb;
+
+  CallIncomingAction incomingAction({required bool isWeb}) {
+    if (callingEnabledForClient(isWeb: isWeb)) {
+      return CallIncomingAction.present;
+    }
+    if (callingEnabledAnywhere) return CallIncomingAction.ignore;
+    return CallIncomingAction.markMissed;
   }
 
   static double _readDouble(dynamic value, double fallback) {
@@ -227,6 +248,7 @@ class AppSettings {
   bool operator ==(Object other) {
     return other is AppSettings &&
         other.callingEnabled == callingEnabled &&
+        other.callingEnabledOnWeb == callingEnabledOnWeb &&
         other.messagingEnabled == messagingEnabled &&
         other.membersCanPost == membersCanPost &&
         other.sideColumnWidth == sideColumnWidth &&
@@ -250,6 +272,7 @@ class AppSettings {
   @override
   int get hashCode => Object.hash(
         callingEnabled,
+        callingEnabledOnWeb,
         messagingEnabled,
         membersCanPost,
         sideColumnWidth,

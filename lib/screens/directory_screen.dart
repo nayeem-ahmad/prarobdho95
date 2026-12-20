@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_settings.dart';
@@ -5,6 +6,7 @@ import '../services/app_settings_service.dart';
 import '../services/calling_service.dart';
 import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
+import '../services/presence_service.dart';
 import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../models/membership_access.dart';
@@ -15,6 +17,7 @@ import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
 import '../widgets/directory_web_table.dart';
+import '../widgets/presence_badge.dart';
 import '../widgets/role_assignment_dialog.dart';
 import '../theme/app_theme.dart';
 
@@ -735,7 +738,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               child: StreamBuilder<AppSettings>(
                 stream: AppSettingsService.watch(),
                 builder: (context, settingsSnap) {
-                  return DirectoryWebTable(
+                  final settings = settingsSnap.data ?? AppSettings.defaults;
+                  return StreamBuilder<Set<String>>(
+                    stream: PresenceService.watchOnlineIds(),
+                    builder: (context, onlineSnap) {
+                      return DirectoryWebTable(
                     users: filteredUsers
                         .map(
                           (doc) => (
@@ -751,10 +758,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                     sortColumnId: _sortColumnId,
                     sortAscending: _sortAscending,
                     columnWidths: _columnWidths,
-                    callingEnabled:
-                        settingsSnap.data?.callingEnabled ?? true,
+                    callingEnabled: settings.callingEnabledForClient(
+                      isWeb: kIsWeb,
+                    ),
+                    onlineIds: onlineSnap.data ?? {},
                     messagingEnabled:
-                        settingsSnap.data?.messagingEnabled ?? true,
+                        settings.messagingEnabled,
                     onSort: _onSort,
                     onColumnResize: _onColumnResize,
                     onView: _selectUser,
@@ -766,6 +775,8 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                     onVideoCall: (userId, userData) =>
                         _startDirectoryCall(userId, userData, isVideo: true),
                     onMessage: _startDirectoryMessage,
+                  );
+                    },
                   );
                 },
               ),
@@ -1042,7 +1053,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
         Column(
           children: [
             Expanded(
-              child: StreamBuilder<QuerySnapshot>(
+              child: StreamBuilder<Set<String>>(
+                stream: PresenceService.watchOnlineIds(),
+                builder: (context, onlineSnap) {
+                  final onlineIds = onlineSnap.data ?? {};
+                  return StreamBuilder<QuerySnapshot>(
             stream: FirebaseService.firestore.collection('users').snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1105,6 +1120,9 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                           nickName: userData['nickName'],
                           studentId: userData['studentId'],
                           userData: userData,
+                          online: onlineIds.contains(
+                            DirectoryColumns.callTargetId(doc.id, userData),
+                          ),
                         );
                       },
                     ),
@@ -1112,8 +1130,10 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 ],
               );
             },
-          ),
-        ),
+          );
+                },
+              ),
+            ),
         ],
         ),
         // Semi-transparent backdrop when filters are shown
@@ -1645,6 +1665,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
     String? nickName,
     String? studentId,
     Map<String, dynamic>? userData,
+    bool online = false,
   }) {
     final currentUserId = FirebaseService.currentUser?.uid;
     final isCurrentUser = userId == currentUserId;
@@ -1671,25 +1692,29 @@ class DirectoryScreenState extends State<DirectoryScreen> {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (photoUrl != null && photoUrl.isNotEmpty)
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundImage: NetworkImage(photoUrl),
-                    backgroundColor: Colors.blue.shade100,
-                  )
-                else
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.blue.shade100,
-                    child: Text(
-                      displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue.shade700,
-                      ),
-                    ),
-                  ),
+                PresenceBadge(
+                  online: online,
+                  child: photoUrl != null && photoUrl.isNotEmpty
+                      ? CircleAvatar(
+                          radius: 28,
+                          backgroundImage: NetworkImage(photoUrl),
+                          backgroundColor: Colors.blue.shade100,
+                        )
+                      : CircleAvatar(
+                          radius: 28,
+                          backgroundColor: Colors.blue.shade100,
+                          child: Text(
+                            displayName.isNotEmpty
+                                ? displayName[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue.shade700,
+                            ),
+                          ),
+                        ),
+                ),
                 if (nickName != null && nickName.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4.0),

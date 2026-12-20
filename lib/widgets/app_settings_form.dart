@@ -20,6 +20,7 @@ class AppSettingsForm extends StatefulWidget {
 
 class _AppSettingsFormState extends State<AppSettingsForm> {
   late bool _callingEnabled;
+  late bool _callingEnabledOnWeb;
   late bool _messagingEnabled;
   late bool _membersCanPost;
   late bool _feedActivityEnabled;
@@ -43,6 +44,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
   void initState() {
     super.initState();
     _callingEnabled = widget.settings.callingEnabled;
+    _callingEnabledOnWeb = widget.settings.callingEnabledOnWeb;
     _messagingEnabled = widget.settings.messagingEnabled;
     _membersCanPost = widget.settings.membersCanPost;
     _feedActivityEnabled = widget.settings.feedActivityEnabled;
@@ -96,6 +98,7 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
     widget.onSave(
       AppSettings.fromMap({
         'callingEnabled': _callingEnabled,
+        'callingEnabledOnWeb': _callingEnabledOnWeb,
         'messagingEnabled': _messagingEnabled,
         'membersCanPost': _membersCanPost,
         'sideColumnWidth': double.tryParse(_sideWidth.text) ??
@@ -132,13 +135,29 @@ class _AppSettingsFormState extends State<AppSettingsForm> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       cacheExtent: 4000,
       children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 4),
+          child: Text(
+            'Voice & video calling',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
         SwitchListTile(
           key: const Key('settings-calling'),
           contentPadding: EdgeInsets.zero,
-          title: const Text('Voice & video calling'),
+          title: const Text('On the app (Android & iOS)'),
           value: _callingEnabled,
           activeThumbColor: AppTheme.primaryColor,
           onChanged: (value) => setState(() => _callingEnabled = value),
+        ),
+        SwitchListTile(
+          key: const Key('settings-calling-web'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('On the web'),
+          subtitle: const Text('Includes browsers on phones.'),
+          value: _callingEnabledOnWeb,
+          activeThumbColor: AppTheme.primaryColor,
+          onChanged: (value) => setState(() => _callingEnabledOnWeb = value),
         ),
         SwitchListTile(
           key: const Key('settings-messaging'),

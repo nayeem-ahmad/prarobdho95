@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,12 +12,14 @@ import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
 import '../services/feed_activity_service.dart';
 import '../services/calling_service.dart';
+import '../services/presence_service.dart';
 import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
 import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/family_card.dart';
+import '../widgets/presence_badge.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -566,37 +569,60 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                         children: [
                           Stack(
                             children: [
-                              _isUploadingImage
-                                  ? Container(
-                                      width: 120,
-                                      height: 120,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: Colors.blue.shade100,
-                                      ),
-                                      child: const Center(
-                                        child: CircularProgressIndicator(),
-                                      ),
-                                    )
-                                  : _currentPhotoUrl != null && _currentPhotoUrl!.isNotEmpty
-                                      ? CircleAvatar(
-                                          radius: 60,
-                                          backgroundImage: NetworkImage(_currentPhotoUrl!),
-                                        )
-                                      : CircleAvatar(
-                                          radius: 60,
-                                          backgroundColor: Colors.blue.shade100,
-                                          child: Text(
-                                            widget.userData['displayName']?.isNotEmpty == true
-                                                ? widget.userData['displayName'][0].toUpperCase()
-                                                : '?',
-                                            style: TextStyle(
-                                              fontSize: 48,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.blue.shade700,
-                                            ),
+                              StreamBuilder<Set<String>>(
+                                stream: PresenceService.watchOnlineIds(),
+                                builder: (context, onlineSnap) {
+                                  final online = (onlineSnap.data ?? {}).contains(
+                                    DirectoryColumns.callTargetId(
+                                      widget.userId,
+                                      widget.userData,
+                                    ),
+                                  );
+                                  final avatar = _isUploadingImage
+                                      ? Container(
+                                          width: 120,
+                                          height: 120,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.blue.shade100,
                                           ),
-                                        ),
+                                          child: const Center(
+                                            child: CircularProgressIndicator(),
+                                          ),
+                                        )
+                                      : _currentPhotoUrl != null &&
+                                              _currentPhotoUrl!.isNotEmpty
+                                          ? CircleAvatar(
+                                              radius: 60,
+                                              backgroundImage: NetworkImage(
+                                                _currentPhotoUrl!,
+                                              ),
+                                            )
+                                          : CircleAvatar(
+                                              radius: 60,
+                                              backgroundColor:
+                                                  Colors.blue.shade100,
+                                              child: Text(
+                                                widget.userData['displayName']
+                                                            ?.isNotEmpty ==
+                                                        true
+                                                    ? widget.userData[
+                                                            'displayName'][0]
+                                                        .toUpperCase()
+                                                    : '?',
+                                                style: TextStyle(
+                                                  fontSize: 48,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.blue.shade700,
+                                                ),
+                                              ),
+                                            );
+                                  return PresenceBadge(
+                                    online: online,
+                                    child: avatar,
+                                  );
+                                },
+                              ),
                               if (_isEditing && canEdit)
                                 Positioned(
                                   bottom: 0,
@@ -664,7 +690,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                           builder: (context, settingsSnap) {
                             final settings =
                                 settingsSnap.data ?? AppSettings.defaults;
-                            final showCall = settings.callingEnabled;
+                            final showCall = settings.callingEnabledForClient(
+                              isWeb: kIsWeb,
+                            );
                             final showMessage = settings.messagingEnabled;
                             if (!showCall && !showMessage) {
                               return const SizedBox.shrink();

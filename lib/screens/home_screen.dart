@@ -22,6 +22,7 @@ import '../utils/app_paths.dart';
 import '../utils/home_nav.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/call_listener.dart';
+import '../services/presence_service.dart';
 import 'messages_screen.dart';
 import 'albums_screen.dart';
 
@@ -1089,6 +1090,6 @@ class _HomeScreenState extends State<HomeScreen> {
       child = _buildMobileLayout(context);
     }
 
-    return CallListener(child: child);
+    return PresenceHost(child: CallListener(child: child));
   }
 }

@@ -24,6 +24,7 @@ class CallSession {
   final CallStatus status;
   final String room;
   final DateTime createdAt;
+  final DateTime? presentedAt;
 
   const CallSession({
     required this.id,
@@ -40,6 +41,7 @@ class CallSession {
     required this.status,
     required this.room,
     required this.createdAt,
+    this.presentedAt,
   });
 
   bool isCaller(String uid) => callerId == uid;
@@ -131,7 +133,27 @@ class CallSession {
       room: data['room'] as String? ?? roomFor(id),
       createdAt: DateTime.tryParse(data['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      presentedAt: DateTime.tryParse(data['presentedAt'] as String? ?? ''),
     );
+  }
+
+  String get callerStatusLabel {
+    switch (status) {
+      case CallStatus.ringing:
+        return presentedAt == null ? 'Calling…' : 'Ringing…';
+      case CallStatus.accepted:
+        return 'Connecting…';
+      case CallStatus.declined:
+        return 'Declined';
+      case CallStatus.cancelled:
+        return 'Cancelled';
+      case CallStatus.missed:
+        return presentedAt == null ? 'Could not reach' : 'No answer';
+      case CallStatus.ended:
+        return 'Call ended';
+      case CallStatus.busy:
+        return 'Busy';
+    }
   }
 
   Map<String, dynamic> toCreatePayload() {

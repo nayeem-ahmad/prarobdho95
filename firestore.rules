@@ -64,6 +64,16 @@ service cloud.firestore {
              || get(settingsPath()).data.callingEnabled != false;
     }
 
+    function callingEnabledOnWeb() {
+      return exists(settingsPath())
+             && 'callingEnabledOnWeb' in get(settingsPath()).data
+             && get(settingsPath()).data.callingEnabledOnWeb == true;
+    }
+
+    function callingAllowed() {
+      return callingEnabled() || callingEnabledOnWeb();
+    }
+
     function messagingEnabled() {
       return !exists(settingsPath())
              || !('messagingEnabled' in get(settingsPath()).data)
@@ -574,7 +584,7 @@ service cloud.firestore {
     // 1:1 voice/video calls (Meet71 LiveKit + this app's ringing)
     match /calls/{callId} {
       allow create: if isApproved()
-                    && callingEnabled()
+                    && callingAllowed()
                     && request.auth.uid == request.resource.data.callerId
                     && request.resource.data.calleeId is string
                     && request.resource.data.callerId != request.resource.data.calleeId
@@ -702,6 +712,14 @@ service cloud.firestore {
                     );
 
       allow delete: if isAdmin();
+    }
+
+    match /presence/{uid} {
+      allow read: if isApproved();
+      allow create, update: if isApproved()
+                            && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['lastSeen']);
+      allow delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
     // Default rule: deny all access not explicitly allowed
