@@ -14,7 +14,6 @@ import '../widgets/home_composer_bar.dart';
 import '../widgets/home_sections.dart';
 import '../widgets/home_two_pane.dart';
 import 'updates_screen.dart';
-import 'user_detail_screen.dart';
 
 class CommunityHomeScreen extends StatelessWidget {
   final GlobalKey<UpdatesScreenState>? updatesKey;
@@ -113,16 +112,6 @@ class _HomeClassmatesSide extends StatelessWidget {
         return HomeClassmatesCard(
           members: members,
           onSeeAll: onSeeAll,
-          onTap: (member) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => UserDetailScreen(
-                  userId: member.id,
-                  userData: member.data,
-                ),
-              ),
-            );
-          },
         );
       },
     );

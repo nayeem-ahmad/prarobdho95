@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigator.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_paths.dart';
 import '../utils/home_classmates.dart';
 
 class HomeClassmatesCard extends StatelessWidget {
@@ -78,7 +80,13 @@ class HomeClassmatesCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                onTap: onTap == null ? null : () => onTap!(member),
+                onTap: () {
+                  if (onTap != null) {
+                    onTap!(member);
+                    return;
+                  }
+                  AppNavigator.go(AppPaths.member(member.id));
+                },
               ),
           ],
         ),

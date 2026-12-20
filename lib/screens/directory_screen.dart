@@ -11,6 +11,9 @@ import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../models/membership_access.dart';
 import '../models/user_role.dart';
+import '../app_navigator.dart';
+import '../utils/app_paths.dart';
+import '../utils/app_links.dart';
 import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
 import '../utils/responsive_utils.dart';
@@ -22,7 +25,16 @@ import '../widgets/role_assignment_dialog.dart';
 import '../theme/app_theme.dart';
 
 class DirectoryScreen extends StatefulWidget {
-  const DirectoryScreen({super.key});
+  const DirectoryScreen({
+    super.key,
+    this.selectedUserId,
+    this.selectedUserEdit = false,
+    this.onSelectionChanged,
+  });
+
+  final String? selectedUserId;
+  final bool selectedUserEdit;
+  final void Function(String? id, {bool edit})? onSelectionChanged;
 
   @override
   State<DirectoryScreen> createState() => DirectoryScreenState();
@@ -56,12 +68,84 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   String? _selectedUserId;
   Map<String, dynamic>? _selectedUserData;
   bool _selectedUserEditMode = false;
+  String? _fetchingMemberId;
+  bool _missingMemberReported = false;
 
   @override
   void initState() {
     super.initState();
     _checkAdminAccess();
     _loadTablePrefs();
+  }
+
+  @override
+  void didUpdateWidget(DirectoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedUserId == widget.selectedUserId) return;
+    _missingMemberReported = false;
+    _fetchingMemberId = null;
+    if (widget.selectedUserId == null && widget.onSelectionChanged != null) {
+      _selectedUserId = null;
+      _selectedUserData = null;
+      _selectedUserEditMode = false;
+    }
+  }
+
+  String? get _shownUserId => widget.onSelectionChanged != null
+      ? widget.selectedUserId
+      : _selectedUserId;
+
+  bool get _shownEdit => widget.onSelectionChanged != null
+      ? widget.selectedUserEdit
+      : _selectedUserEditMode;
+
+  void _syncPathSelection(List<QueryDocumentSnapshot> docs) {
+    final id = _shownUserId;
+    if (id == null) return;
+    for (final doc in docs) {
+      if (doc.id != id) continue;
+      final data = doc.data() as Map<String, dynamic>;
+      if (!MembershipAccess.isVisibleInDirectory(data)) {
+        _loadMissingMember(id);
+        return;
+      }
+      if (_selectedUserId == id &&
+          _selectedUserData != null &&
+          _selectedUserEditMode == _shownEdit) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _shownUserId != id) return;
+        setState(() {
+          _selectedUserId = id;
+          _selectedUserData = data;
+          _selectedUserEditMode = _shownEdit;
+        });
+      });
+      return;
+    }
+    _loadMissingMember(id);
+  }
+
+  Future<void> _loadMissingMember(String id) async {
+    if (_fetchingMemberId == id || _missingMemberReported) return;
+    _fetchingMemberId = id;
+    final doc = await FirebaseService.getUserProfile(id);
+    if (!mounted || _shownUserId != id) return;
+    final data = doc.exists ? doc.data() as Map<String, dynamic> : null;
+    if (data != null && MembershipAccess.isVisibleInDirectory(data)) {
+      setState(() {
+        _selectedUserId = id;
+        _selectedUserData = data;
+        _selectedUserEditMode = _shownEdit;
+      });
+      return;
+    }
+    _missingMemberReported = true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('This member is no longer available.')),
+    );
+    AppNavigator.replace(AppPaths.directory);
   }
 
   Future<void> _loadTablePrefs() async {
@@ -267,10 +351,26 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   void _selectUser(String userId, Map<String, dynamic> userData, {bool editMode = false}) {
+    if (widget.onSelectionChanged != null) {
+      widget.onSelectionChanged!(userId, edit: editMode);
+      return;
+    }
     setState(() {
       _selectedUserId = userId;
       _selectedUserData = userData;
       _selectedUserEditMode = editMode;
+    });
+  }
+
+  void _clearSelection() {
+    if (widget.onSelectionChanged != null) {
+      widget.onSelectionChanged!(null, edit: false);
+      return;
+    }
+    setState(() {
+      _selectedUserId = null;
+      _selectedUserData = null;
+      _selectedUserEditMode = false;
     });
   }
 
@@ -341,7 +441,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
         const VerticalDivider(width: 1),
         // Right panel - Member details or Insights (30%)
         Expanded(
-          child: _selectedUserId != null && _selectedUserData != null
+          child: _shownUserId != null && _selectedUserData != null
               ? Column(
                   children: [
                     // Header with close button
@@ -363,13 +463,17 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                           ),
                           const Spacer(),
                           IconButton(
+                            key: const Key('member-share'),
+                            icon: const Icon(Icons.share, size: 20),
+                            tooltip: 'Share',
+                            onPressed: () => AppLinks.copyOrShare(
+                              context,
+                              AppPaths.member(_shownUserId!),
+                            ),
+                          ),
+                          IconButton(
                             icon: const Icon(Icons.close, size: 20),
-                            onPressed: () {
-                              setState(() {
-                                _selectedUserId = null;
-                                _selectedUserData = null;
-                              });
-                            },
+                            onPressed: _clearSelection,
                             tooltip: 'Close and show Insights',
                           ),
                         ],
@@ -377,17 +481,19 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                     ),
                     Expanded(
                       child: UserDetailScreen(
-                        key: ValueKey('${_selectedUserId}_${_selectedUserEditMode}'),
-                        userId: _selectedUserId!,
+                        key: ValueKey('${_shownUserId}_${_shownEdit}'),
+                        userId: _shownUserId!,
                         userData: _selectedUserData!,
                         isEmbedded: true,
-                        initialEditing: _selectedUserEditMode,
+                        initialEditing: _shownEdit,
                         canEditOthers: _isAdmin || _isSuperAdmin,
                       ),
                     ),
                   ],
                 )
-              : _buildInsightsPanel(),
+              : _shownUserId != null
+                  ? const Center(child: CircularProgressIndicator())
+                  : _buildInsightsPanel(),
         ),
       ],
     );
@@ -710,7 +816,9 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           );
         }
 
-        final filteredUsers = _filterAndSortUsers(snapshot.data!.docs);
+        final docs = snapshot.data!.docs;
+        _syncPathSelection(docs);
+        final filteredUsers = _filterAndSortUsers(docs);
 
         // Update filtered count
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -752,7 +860,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                         )
                         .toList(),
                     visibleColumnIds: _visibleColumns,
-                    selectedUserId: _selectedUserId,
+                    selectedUserId: _shownUserId,
                     horizontalController: _tableHScroll,
                     currentUserId: FirebaseService.currentUser?.uid,
                     sortColumnId: _sortColumnId,
@@ -1069,6 +1177,21 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               }
 
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                if (_shownUserId != null) {
+                  _loadMissingMember(_shownUserId!);
+                  if (_selectedUserData != null) {
+                    return UserDetailScreen(
+                      userId: _shownUserId!,
+                      userData: _selectedUserData!,
+                      initialEditing: _shownEdit,
+                      canEditOthers: _isAdmin || _isSuperAdmin,
+                      onBack: widget.onSelectionChanged == null
+                          ? null
+                          : _clearSelection,
+                    );
+                  }
+                  return const Center(child: CircularProgressIndicator());
+                }
                 return _buildEmptyState(
                   icon: Icons.people_outline,
                   title: 'No users found',
@@ -1076,7 +1199,24 @@ class DirectoryScreenState extends State<DirectoryScreen> {
                 );
               }
 
-              final filteredUsers = _filterAndSortUsers(snapshot.data!.docs);
+              final docs = snapshot.data!.docs;
+              _syncPathSelection(docs);
+              final filteredUsers = _filterAndSortUsers(docs);
+
+              if (_shownUserId != null) {
+                if (_selectedUserData == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return UserDetailScreen(
+                  userId: _shownUserId!,
+                  userData: _selectedUserData!,
+                  initialEditing: _shownEdit,
+                  canEditOthers: _isAdmin || _isSuperAdmin,
+                  onBack: widget.onSelectionChanged == null
+                      ? null
+                      : _clearSelection,
+                );
+              }
 
               // Update filtered count for AppBar badge
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1672,6 +1812,10 @@ class DirectoryScreenState extends State<DirectoryScreen> {
 
     return InkWell(
       onTap: () async {
+        if (widget.onSelectionChanged != null) {
+          widget.onSelectionChanged!(userId, edit: false);
+          return;
+        }
         final userDoc = await FirebaseService.getUserProfile(userId);
         if (userDoc.exists && mounted) {
           Navigator.of(context).push(

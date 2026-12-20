@@ -40,6 +40,7 @@ Future<void> _pump(
   Future<void> Function(String id)? onMarkDone,
   Future<void> Function(String id, String text)? onAddComment,
   Future<void> Function(String id)? onDelete,
+  ValueChanged<String?>? onHighlightChanged,
   int voteLimit = 3,
 }) {
   return tester.pumpWidget(
@@ -56,6 +57,7 @@ Future<void> _pump(
         onMarkDone: onMarkDone,
         onAddComment: onAddComment,
         onDelete: onDelete,
+        onHighlightChanged: onHighlightChanged,
       ),
     ),
   );
@@ -98,6 +100,20 @@ void main() {
     await tester.tap(find.byTooltip('Upvote'));
     await tester.pump();
     expect(upvoted, 's1');
+  });
+
+  testWidgets('tapping a feedback card reports its id', (tester) async {
+    String? highlighted;
+    await _pump(
+      tester,
+      items: [
+        _item(id: 's1', text: 'Reunion in Dhaka this winter'),
+      ],
+      onHighlightChanged: (id) => highlighted = id,
+    );
+
+    await tester.tap(find.text('Reunion in Dhaka this winter'));
+    expect(highlighted, 's1');
   });
 
   testWidgets('done feedback stays visible with a Done mark', (tester) async {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../app_navigator.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../models/user_role.dart';
+import '../utils/app_paths.dart';
 import '../widgets/role_assignment_dialog.dart';
 import 'member_form_screen.dart';
 import '../theme/app_theme.dart';
@@ -119,6 +121,15 @@ class _ManageMembersScreenState extends State<ManageMembersScreen> {
         }
         return;
       }
+    }
+
+    if (AppNavigator.goPath != null) {
+      AppNavigator.go(
+        userId == null
+            ? AppPaths.adminMemberNew
+            : AppPaths.adminMember(userId),
+      );
+      return;
     }
 
     final result = await Navigator.push<bool>(

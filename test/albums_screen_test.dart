@@ -25,12 +25,14 @@ Gallery _album({
 Widget _host({
   List<Gallery>? galleries,
   bool embedded = true,
+  ValueChanged<String>? onOpenGallery,
 }) {
   return MaterialApp(
     theme: AppTheme.lightTheme,
     home: AlbumsScreen(
       embedded: embedded,
       galleries: galleries ?? const [],
+      onOpenGallery: onOpenGallery,
     ),
   );
 }
@@ -56,5 +58,18 @@ void main() {
     await tester.pumpWidget(_host(embedded: false));
 
     expect(find.widgetWithText(AppBar, 'Albums'), findsOneWidget);
+  });
+
+  testWidgets('album card tap reports the gallery id', (tester) async {
+    String? opened;
+    await tester.pumpWidget(
+      _host(
+        galleries: [_album()],
+        onOpenGallery: (id) => opened = id,
+      ),
+    );
+
+    await tester.tap(find.text('Reunion 2010'));
+    expect(opened, 'g1');
   });
 }

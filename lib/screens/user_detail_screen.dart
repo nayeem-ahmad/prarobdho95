@@ -16,6 +16,8 @@ import '../services/presence_service.dart';
 import '../services/role_service.dart';
 import '../constants/profile_constants.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_links.dart';
+import '../utils/app_paths.dart';
 import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/family_card.dart';
@@ -27,6 +29,7 @@ class UserDetailScreen extends StatefulWidget {
   final bool isEmbedded; // For web master-detail layout
   final bool initialEditing; // Start in edit mode
   final bool canEditOthers; // Admin/superAdmin may edit this profile
+  final VoidCallback? onBack;
 
   const UserDetailScreen({
     super.key,
@@ -35,6 +38,7 @@ class UserDetailScreen extends StatefulWidget {
     this.isEmbedded = false,
     this.initialEditing = false,
     this.canEditOthers = false,
+    this.onBack,
   });
 
   @override
@@ -460,36 +464,57 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       return _buildContent(context, canEdit);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.userData['displayName']?.toString() ?? 'User Profile'),
-        backgroundColor: AppTheme.primaryColor,
-        foregroundColor: Colors.white,
-        actions: [
-          if (canEdit && !_isEditing)
+    return PopScope(
+      canPop: widget.onBack == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onBack?.call();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.userData['displayName']?.toString() ?? 'User Profile'),
+          backgroundColor: AppTheme.primaryColor,
+          foregroundColor: Colors.white,
+          leading: widget.onBack == null
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: widget.onBack,
+                ),
+          actions: [
             IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () {
-                setState(() {
-                  _isEditing = true;
-                });
-              },
-              tooltip: 'Edit Profile',
+              key: const Key('member-share'),
+              icon: const Icon(Icons.share),
+              tooltip: 'Share',
+              onPressed: () => AppLinks.copyOrShare(
+                context,
+                AppPaths.member(widget.userId),
+              ),
             ),
-          if (_isEditing)
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () {
-                setState(() {
-                  _isEditing = false;
-                  _initializeControllers();
-                });
-              },
-              tooltip: 'Cancel',
-            ),
-        ],
+            if (canEdit && !_isEditing)
+              IconButton(
+                icon: const Icon(Icons.edit),
+                onPressed: () {
+                  setState(() {
+                    _isEditing = true;
+                  });
+                },
+                tooltip: 'Edit Profile',
+              ),
+            if (_isEditing)
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  setState(() {
+                    _isEditing = false;
+                    _initializeControllers();
+                  });
+                },
+                tooltip: 'Cancel',
+              ),
+          ],
+        ),
+        body: _buildContent(context, canEdit),
       ),
-      body: _buildContent(context, canEdit),
     );
   }
 

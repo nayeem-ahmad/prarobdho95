@@ -8,6 +8,8 @@ import '../services/firebase_service.dart';
 import '../services/messaging_service.dart';
 import '../services/role_service.dart';
 import '../theme/app_theme.dart';
+import '../app_navigator.dart';
+import '../utils/app_paths.dart';
 import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
 import '../utils/responsive_utils.dart';
@@ -27,6 +29,7 @@ class MessagesScreen extends StatefulWidget {
     this.onSend,
     this.splitLayout,
     this.members = const [],
+    this.onConversationChanged,
   });
 
   final List<Conversation>? conversations;
@@ -38,6 +41,7 @@ class MessagesScreen extends StatefulWidget {
   final ValueChanged<String>? onSend;
   final bool? splitLayout;
   final List<({String id, String name})> members;
+  final ValueChanged<String?>? onConversationChanged;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -52,6 +56,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
   StreamSubscription? _threadSub;
   bool _isAdmin = false;
   bool _sending = false;
+  bool _inboxReady = false;
+  bool _missingConversationReported = false;
 
   bool get _injected => widget.conversations != null;
 
@@ -79,9 +85,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void didUpdateWidget(MessagesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialConversationId != widget.initialConversationId) {
-      _selectInitial();
+    if (oldWidget.initialConversationId == widget.initialConversationId) {
+      return;
     }
+    _missingConversationReported = false;
+    if (widget.initialConversationId == null) {
+      setState(() => _selected = null);
+      return;
+    }
+    _selectInitial();
   }
 
   Future<void> _bootLive() async {
@@ -113,6 +125,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       setState(() {
         _conversations = items;
         _selected = selected;
+        _inboxReady = true;
       });
       if (selected != null && selected.isUnreadFor(_uid)) {
         MessagingService.markRead(selected.id, _uid);
@@ -129,20 +142,40 @@ class _MessagesScreenState extends State<MessagesScreen> {
       if (launchId != null) MessagingLaunch.clear();
       return;
     }
-    if (_selected != null && launchId == null) return;
     Conversation? match;
     for (final c in _conversations) {
       if (c.id == id) match = c;
     }
-    match ??= id == Conversation.batchId
-        ? Conversation.fromMap(Conversation.batchId, {'type': 'batch'})
-        : Conversation.fromMap(id, {'type': 'dm'});
+    if (match == null) {
+      if (!_injected &&
+          _inboxReady &&
+          id != Conversation.batchId) {
+        _reportMissingConversation();
+        return;
+      }
+      match = id == Conversation.batchId
+          ? Conversation.fromMap(Conversation.batchId, {'type': 'batch'})
+          : Conversation.fromMap(id, {'type': 'dm'});
+    }
     _open(match);
     if (launchId != null) MessagingLaunch.clear();
   }
 
+  void _reportMissingConversation() {
+    if (_missingConversationReported) return;
+    _missingConversationReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This conversation is not available.')),
+      );
+      AppNavigator.replace(AppPaths.messages);
+    });
+  }
+
   void _open(Conversation conversation) {
     setState(() => _selected = conversation);
+    widget.onConversationChanged?.call(conversation.id);
     if (_injected) return;
     _threadSub?.cancel();
     _threadSub = MessagingService.watchMessages(conversation.id).listen((
@@ -306,6 +339,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 _threadSub?.cancel();
                 _threadSub = null;
                 setState(() => _selected = null);
+                widget.onConversationChanged?.call(null);
               },
               icon: const Icon(Icons.arrow_back),
               label: const Text('Inbox'),
@@ -317,9 +351,19 @@ class _MessagesScreenState extends State<MessagesScreen> {
     } else {
       body = inbox;
     }
-    return Material(
-      color: AppTheme.primaryLighter,
-      child: body,
+    return PopScope(
+      canPop: _selected == null || widget.onConversationChanged == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _selected == null) return;
+        _threadSub?.cancel();
+        _threadSub = null;
+        setState(() => _selected = null);
+        widget.onConversationChanged?.call(null);
+      },
+      child: Material(
+        color: AppTheme.primaryLighter,
+        child: body,
+      ),
     );
   }
 }

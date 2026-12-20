@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/admin_tool.dart';
 import 'package:prarobdho95/models/user_role.dart';
+import 'package:prarobdho95/utils/app_paths.dart';
 
 void main() {
   test('member has no admin chips', () {
@@ -46,5 +47,11 @@ void main() {
       AdminTool.chipsFor(UserRole.groupAdmin),
       isNot(contains(AdminTool.exportDirectory)),
     );
+  });
+
+  test('admin tools map to shareable paths', () {
+    expect(AppPaths.pathForAdminTool(AdminTool.members), '/admin/members');
+    expect(AppPaths.pathForAdminTool(AdminTool.settings), '/admin/settings');
+    expect(AppPaths.pathForAdminTool(AdminTool.importCsv), '/admin/import');
   });
 }

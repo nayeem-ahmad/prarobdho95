@@ -7,6 +7,7 @@ import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../models/poll.dart';
 import '../models/post.dart';
+import '../app_navigator.dart';
 import '../widgets/member_tag_selector.dart';
 import '../widgets/poll_composer.dart';
 import '../widgets/post_date_time_field.dart';
@@ -493,7 +494,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       );
 
       if (mounted) {
-        Navigator.pop(context, true); // Return true to indicate success
+        AppNavigator.finishCompose(context);
       }
     } catch (e) {
       if (mounted) {

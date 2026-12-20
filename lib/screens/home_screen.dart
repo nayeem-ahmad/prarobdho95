@@ -18,10 +18,13 @@ import 'create_post_screen.dart';
 import '../theme/app_theme.dart';
 import '../models/conversation.dart';
 import '../services/messaging_service.dart';
+import '../app_navigator.dart';
 import '../utils/app_paths.dart';
+import '../utils/app_route.dart';
 import '../utils/home_nav.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/call_listener.dart';
+import '../widgets/copy_link_button.dart';
 import '../services/presence_service.dart';
 import 'messages_screen.dart';
 import 'albums_screen.dart';
@@ -46,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Mobile member: Home, Messages, Directory; Albums in profile menu
   int _selectedIndex = 0;
   bool _hasAdminAccess = false;
+  bool _isAdmin = false;
   bool _membersCanPost = false;
   bool _messagingEnabled = true;
   bool _isLoading = true;
@@ -148,9 +152,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onMessagingLaunch() {
-    if (MessagingLaunch.conversationId.value == null) return;
+    final id = MessagingLaunch.conversationId.value;
+    if (id == null) return;
     if (!_messagingEnabled) return;
-    _go(AppPaths.messages);
+    _go(AppPaths.conversation(id));
   }
 
   void _bounceMessagesIfDisabled() {
@@ -203,34 +208,40 @@ class _HomeScreenState extends State<HomeScreen> {
   void didUpdateWidget(HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_isLoading && oldWidget.path != widget.path) {
-      final resolved = AppPaths.resolveSignedIn(
-        widget.path,
-        hasAdminAccess: _hasAdminAccess,
-      );
-      if (resolved != widget.path) {
-        widget.onPathChanged?.call(resolved);
-      }
+      _resolvePath(widget.path);
       _bounceMessagesIfDisabled();
     }
+  }
+
+  void _resolvePath(String path) {
+    final resolved = AppPaths.resolveSignedIn(
+      path,
+      hasAdminAccess: _hasAdminAccess,
+      isAdmin: _isAdmin,
+      isSuperAdmin: _isSuperAdmin(),
+      messagingEnabled: _messagingEnabled,
+      canPost: _nav.canPost,
+    );
+    if (resolved == path) {
+      return;
+    }
+    AppNavigator.replace(resolved);
+    widget.onPathChanged?.call(resolved);
   }
 
   Future<void> _checkAdminAccess() async {
     final hasAccess =
         _isSuperAdmin() || await RoleService.isGroupAdmin();
+    final isAdmin = _isSuperAdmin() || await RoleService.isAdmin();
     if (!mounted) {
       return;
     }
     setState(() {
       _hasAdminAccess = hasAccess;
+      _isAdmin = isAdmin;
       _isLoading = false;
     });
-    final resolved = AppPaths.resolveSignedIn(
-      widget.path,
-      hasAdminAccess: hasAccess,
-    );
-    if (resolved != widget.path) {
-      widget.onPathChanged?.call(resolved);
-    }
+    _resolvePath(widget.path);
     _bounceMessagesIfDisabled();
   }
 
@@ -250,11 +261,25 @@ class _HomeScreenState extends State<HomeScreen> {
           onSeeAllDirectory: () => _go(AppPaths.directory),
         );
       case HomeNavTab.directory:
-        return DirectoryScreen(key: _directoryKey);
+        return DirectoryScreen(
+          key: _directoryKey,
+          selectedUserId: AppPaths.memberIdFrom(widget.path),
+          selectedUserEdit: AppLocation.parse(widget.path).memberEdit,
+          onSelectionChanged: (id, {bool edit = false}) {
+            _go(
+              id == null
+                  ? AppPaths.directory
+                  : AppPaths.member(id, edit: edit),
+            );
+          },
+        );
       case HomeNavTab.messages:
         return MessagesScreen(
           messagingEnabled: _messagingEnabled,
-          initialConversationId: MessagingLaunch.conversationId.value,
+          initialConversationId: AppPaths.conversationIdFrom(widget.path),
+          onConversationChanged: (id) => _go(
+            id == null ? AppPaths.messages : AppPaths.conversation(id),
+          ),
         );
       case HomeNavTab.albums:
         return AlbumsScreen(
@@ -262,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onClose: ResponsiveUtils.useWebLayout(context)
               ? null
               : () => _go(AppPaths.home),
+          onOpenGallery: (id) => _go(AppPaths.album(id)),
         );
       case HomeNavTab.feedback:
         return FeedbackScreen(
@@ -269,6 +295,10 @@ class _HomeScreenState extends State<HomeScreen> {
           onClose: ResponsiveUtils.useWebLayout(context)
               ? null
               : () => _go(AppPaths.home),
+          highlightedId: AppPaths.feedbackIdFrom(widget.path),
+          onHighlightChanged: (id) => _go(
+            id == null ? AppPaths.feedback : AppPaths.feedbackItem(id),
+          ),
         );
       case HomeNavTab.post:
         return const SizedBox();
@@ -398,6 +428,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onMobileItemTapped(int index) {
     if (_nav.isMobilePostTab(index)) {
+      if (_pathDriven) {
+        _go(AppPaths.compose);
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -420,6 +454,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showCreatePostModal() {
+    if (_pathDriven) {
+      _go(AppPaths.compose);
+      return;
+    }
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -511,6 +549,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           onTap: () {
             Future.delayed(Duration.zero, () {
+              if (_pathDriven) {
+                _go(AppPaths.profile);
+                return;
+              }
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -626,6 +668,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.add, color: Colors.white),
                     label: const Text('Create Post', style: TextStyle(color: Colors.white)),
                   ),
+                CopyLinkButton(path: widget.path, color: Colors.white),
                 // Notification bell icon with badge
                 IconButton(
                   icon: StreamBuilder<int>(
@@ -949,6 +992,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           onTap: () {
             Future.delayed(Duration.zero, () {
+              if (_pathDriven) {
+                _go(AppPaths.profile);
+                return;
+              }
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -993,6 +1040,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             onTap: () {
               Future.delayed(Duration.zero, () {
+                if (_pathDriven) {
+                  _go(AppPaths.insights);
+                  return;
+                }
                 Navigator.push(
                   context,
                   MaterialPageRoute(

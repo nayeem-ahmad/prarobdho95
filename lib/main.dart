@@ -53,6 +53,7 @@ class _MainAppState extends State<MainApp> {
       themeMode: ThemeMode.light,
       routerDelegate: _router,
       routeInformationParser: _parser,
+      routeInformationProvider: _router.routeProvider,
       backButtonDispatcher: RootBackButtonDispatcher(),
     );
   }

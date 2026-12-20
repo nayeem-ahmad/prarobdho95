@@ -9,7 +9,9 @@ import '../services/app_settings_service.dart';
 import '../services/feedback_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
+import '../app_navigator.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_paths.dart';
 import '../utils/feedback_markdown.dart';
 import '../widgets/markdown_composer.dart';
 
@@ -29,6 +31,8 @@ class FeedbackScreen extends StatefulWidget {
     this.onAddComment,
     this.onDelete,
     this.voteLimit,
+    this.highlightedId,
+    this.onHighlightChanged,
   });
 
   final List<FeedbackItem>? items;
@@ -48,6 +52,8 @@ class FeedbackScreen extends StatefulWidget {
   final Future<void> Function(String id, String text)? onAddComment;
   final Future<void> Function(String id)? onDelete;
   final int? voteLimit;
+  final String? highlightedId;
+  final ValueChanged<String?>? onHighlightChanged;
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -57,6 +63,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   bool _loadedAdmin = false;
   StreamSubscription<AppSettings>? _settingsSub;
   int _liveVoteLimit = AppSettings.defaultFeedbackVoteLimit;
+  bool _missingFeedbackReported = false;
 
   bool get _injected => widget.items != null;
 
@@ -84,6 +91,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               widget.voteLimit ?? settings.feedbackVoteLimit;
         });
       });
+    }
+  }
+
+  @override
+  void didUpdateWidget(FeedbackScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.highlightedId != widget.highlightedId) {
+      _missingFeedbackReported = false;
     }
   }
 
@@ -233,6 +248,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   Widget _scaffold(List<FeedbackItem> items, {required int voteLimit}) {
+    _reportMissingFeedback(items);
     final used = FeedbackItem.openUpvoteIds(_uid, items).length;
     final voteLabel = FeedbackItem.votesUsedLabel(used: used, limit: voteLimit);
     return _frame(
@@ -258,6 +274,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   comments: _injected
                       ? widget.commentsByFeedbackId[item.id] ?? const []
                       : null,
+                  highlighted: item.id == widget.highlightedId,
+                  onHighlight: widget.onHighlightChanged == null
+                      ? null
+                      : () => widget.onHighlightChanged!(item.id),
                   currentUserId: _uid,
                   isAdmin: _isAdmin,
                   onToggleUpvote: () => _toggleUpvote(
@@ -274,6 +294,22 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               },
             ),
     );
+  }
+
+  void _reportMissingFeedback(List<FeedbackItem> items) {
+    final id = widget.highlightedId;
+    if (id == null || _missingFeedbackReported) return;
+    if (items.any((item) => item.id == id)) return;
+    _missingFeedbackReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This feedback is no longer available.'),
+        ),
+      );
+      AppNavigator.replace(AppPaths.feedback);
+    });
   }
 
   Widget _shareButton({required Color color}) {
@@ -487,6 +523,8 @@ class _FeedbackCard extends StatefulWidget {
     required this.onAddComment,
     this.comments,
     this.onDelete,
+    this.highlighted = false,
+    this.onHighlight,
   });
 
   final FeedbackItem item;
@@ -497,6 +535,8 @@ class _FeedbackCard extends StatefulWidget {
   final Future<void> Function() onMarkDone;
   final Future<void> Function(String text) onAddComment;
   final Future<void> Function()? onDelete;
+  final bool highlighted;
+  final VoidCallback? onHighlight;
 
   @override
   State<_FeedbackCard> createState() => _FeedbackCardState();
@@ -554,8 +594,12 @@ class _FeedbackCardState extends State<_FeedbackCard> {
     final voted = item.isUpvotedBy(widget.currentUserId);
 
     return Card(
+      key: Key('feedback-card-${item.id}'),
       margin: EdgeInsets.zero,
-      child: Padding(
+      color: widget.highlighted ? AppTheme.primaryLighter : null,
+      child: InkWell(
+        onTap: widget.onHighlight,
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -780,6 +824,7 @@ class _FeedbackCardState extends State<_FeedbackCard> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

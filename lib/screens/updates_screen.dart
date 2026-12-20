@@ -15,7 +15,6 @@ import '../widgets/activity_card.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
-import 'user_detail_screen.dart';
 
 class UpdatesScreen extends StatefulWidget {
   final List<Widget> leadingSlivers;
@@ -387,7 +386,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
         onComment: () => _handleComment(post),
         onHide: _isAdmin ? () => _handleHide(post) : null,
         onDelete: _isAdmin ? () => _handleDelete(post) : null,
-        onOpenMember: _openActivityMember,
+        onOpenMember: (uid) => AppNavigator.go(AppPaths.member(uid)),
       );
     }
     if (desktop) {
@@ -453,39 +452,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
     }
   }
 
-  Future<void> _openActivityMember(String memberUid) async {
-    try {
-      final doc = await FirebaseService.firestore
-          .collection('users')
-          .doc(memberUid)
-          .get();
-      if (!doc.exists) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Member profile not found')),
-          );
-        }
-        return;
-      }
-      final userData = Map<String, dynamic>.from(doc.data()!);
-      userData['name'] =
-          userData['displayName'] ?? userData['name'] ?? 'Unknown';
-      if (mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) =>
-                UserDetailScreen(userId: memberUid, userData: userData),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading profile: $e')),
-        );
-      }
-    }
-  }
+
 
   Future<void> _handleLike(Post post) async {
     if (_currentUser == null) return;
@@ -740,7 +707,7 @@ class _PostCardState extends State<_PostCard> {
                           .map((member) {
                             return InkWell(
                               onTap: () =>
-                                  _navigateToMemberProfile(context, member.uid),
+                                  AppNavigator.go(AppPaths.member(member.uid)),
                               child: Text(
                                 member.name,
                                 style: TextStyle(
@@ -933,46 +900,6 @@ class _PostCardState extends State<_PostCard> {
     );
   }
 
-  Future<void> _navigateToMemberProfile(
-    BuildContext context,
-    String memberUid,
-  ) async {
-    try {
-      // Fetch member data from Firestore
-      final doc = await FirebaseService.firestore
-          .collection('users')
-          .doc(memberUid)
-          .get();
-
-      if (!doc.exists) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Member profile not found')),
-          );
-        }
-        return;
-      }
-
-      final userData = doc.data() as Map<String, dynamic>;
-      userData['name'] =
-          userData['displayName'] ?? userData['name'] ?? 'Unknown';
-
-      if (context.mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) =>
-                UserDetailScreen(userId: memberUid, userData: userData),
-          ),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error loading profile: $e')));
-      }
-    }
-  }
 }
 
 class _DesktopMasonry extends StatelessWidget {

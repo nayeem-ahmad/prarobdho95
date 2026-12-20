@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/utils/app_paths.dart';
+import 'package:prarobdho95/utils/app_route.dart';
 import 'package:prarobdho95/utils/home_nav.dart';
 
 void main() {
@@ -128,6 +129,124 @@ void main() {
     expect(
       const HomeNav(hasAdminAccess: true).webIndexOf(HomeNavTab.updates),
       0,
+    );
+  });
+
+  test('member path round-trips', () {
+    expect(AppPaths.member('abc'), '/directory/abc');
+    expect(AppPaths.member('a/b', edit: true), '/directory/a%2Fb/edit');
+    expect(AppLocation.parse('/directory/abc').memberId, 'abc');
+    expect(AppLocation.parse('/directory/a%2Fb/edit').memberEdit, isTrue);
+  });
+
+  test('album media path round-trips', () {
+    expect(AppPaths.albumMedia('g1', 'm1'), '/albums/g1/media/m1');
+    final loc = AppLocation.parse('/albums/g1/media/m1');
+    expect(loc.albumId, 'g1');
+    expect(loc.mediaId, 'm1');
+    expect(loc.overlay, AppOverlay.albumMedia);
+  });
+
+  test('admin aliases resolve', () {
+    expect(
+      AppPaths.resolveSignedIn(
+        '/admin-import',
+        hasAdminAccess: true,
+        isSuperAdmin: true,
+      ),
+      '/admin/import',
+    );
+    expect(
+      AppPaths.resolveSignedIn(
+        '/clear-data',
+        hasAdminAccess: true,
+        isSuperAdmin: true,
+      ),
+      '/admin/clear',
+    );
+  });
+
+  test('photo swipe keeps a stable overlay page key', () {
+    expect(
+      AppLocation.parse('/albums/g1/media/m1').albumMediaPageKey,
+      'album-media-g1',
+    );
+    expect(
+      AppLocation.parse('/albums/g1/media/m1').albumMediaPageKey,
+      AppLocation.parse('/albums/g1/media/m2').albumMediaPageKey,
+    );
+  });
+
+  test('groupAdmin settings location has no admin overlay', () {
+    final loc = AppLocation.parse('/admin/settings').resolveSignedIn(
+      hasAdminAccess: true,
+      isAdmin: false,
+    );
+    expect(loc.path, '/admin');
+    expect(loc.overlay, AppOverlay.none);
+  });
+
+  test('tabPath strips overlays for Home', () {
+    expect(AppLocation.parse('/albums/g1/media/m1').tabPath, '/albums');
+    expect(AppLocation.parse('/admin/members').tabPath, '/admin');
+    expect(AppLocation.parse('/directory/u1').tabPath, '/directory/u1');
+    expect(AppLocation.parse('/posts/x').tabPath, '/');
+    expect(AppLocation.parse('/profile').keepsHomeTab, isTrue);
+  });
+
+  test('parentPath walks one level up', () {
+    expect(
+      AppLocation.parse('/albums/g1/media/m1').parentPath,
+      '/albums/g1',
+    );
+    expect(AppLocation.parse('/albums/g1').parentPath, '/albums');
+    expect(AppLocation.parse('/admin/settings').parentPath, '/admin');
+    expect(AppLocation.parse('/posts/x').parentPath, '/');
+    expect(AppLocation.parse('/directory/u1').parentPath, '/directory');
+    expect(AppLocation.parse('/messages/batch').parentPath, '/messages');
+    expect(AppLocation.parse('/feedback/f1').parentPath, '/feedback');
+  });
+
+  test('access redirects', () {
+    expect(
+      AppPaths.resolveSignedIn('/admin/settings', hasAdminAccess: false),
+      '/',
+    );
+    expect(
+      AppPaths.resolveSignedIn(
+        '/admin/settings',
+        hasAdminAccess: true,
+        isAdmin: false,
+      ),
+      '/admin',
+    );
+    expect(
+      AppPaths.resolveSignedIn(
+        '/admin/members',
+        hasAdminAccess: true,
+        isAdmin: false,
+      ),
+      '/admin/members',
+    );
+    expect(
+      AppPaths.resolveSignedIn(
+        '/messages/batch',
+        hasAdminAccess: false,
+        messagingEnabled: false,
+      ),
+      '/',
+    );
+    expect(
+      AppPaths.resolveSignedIn(
+        '/compose',
+        hasAdminAccess: false,
+        canPost: false,
+      ),
+      '/',
+    );
+    expect(
+      AppPaths.resolveSignedIn('/insights', hasAdminAccess: false),
+      '/directory',
     );
   });
 }

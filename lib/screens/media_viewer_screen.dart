@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
+import '../app_navigator.dart';
 import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
 import '../services/firebase_service.dart';
+import '../services/role_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_links.dart';
+import '../utils/app_paths.dart';
 
 class MediaViewerScreen extends StatefulWidget {
   final List<GalleryMedia> mediaList;
   final int initialIndex;
+  final ValueChanged<String>? onPageChanged;
 
   const MediaViewerScreen({
     super.key,
     required this.mediaList,
     this.initialIndex = 0,
+    this.onPageChanged,
   });
 
   @override
@@ -61,6 +67,9 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
               setState(() {
                 _currentIndex = index;
               });
+              if (index >= 0 && index < widget.mediaList.length) {
+                widget.onPageChanged?.call(widget.mediaList[index].id);
+              }
             },
             itemBuilder: (context, index) {
               final media = widget.mediaList[index];
@@ -110,7 +119,18 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                   const Spacer(),
-                  const SizedBox(width: 48), // Balance for close button
+                  IconButton(
+                    key: const Key('photo-share'),
+                    tooltip: 'Share',
+                    icon: const Icon(Icons.share, color: Colors.white),
+                    onPressed: () {
+                      final media = widget.mediaList[_currentIndex];
+                      AppLinks.copyOrShare(
+                        context,
+                        AppPaths.albumMedia(media.galleryId, media.id),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -317,5 +337,99 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       return '${months[date.month - 1]} ${date.day}, ${date.year}';
     }
+  }
+}
+
+class AlbumMediaByIdScreen extends StatefulWidget {
+  const AlbumMediaByIdScreen({
+    super.key,
+    required this.albumId,
+    required this.mediaId,
+  });
+
+  final String albumId;
+  final String mediaId;
+
+  @override
+  State<AlbumMediaByIdScreen> createState() => _AlbumMediaByIdScreenState();
+}
+
+class _AlbumMediaByIdScreenState extends State<AlbumMediaByIdScreen> {
+  List<GalleryMedia> _media = const [];
+  bool _loading = true;
+  bool _missingReported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(AlbumMediaByIdScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.albumId != widget.albumId) {
+      _missingReported = false;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final gallery = await GalleryService.getGallery(widget.albumId);
+    final isAdmin = await RoleService.isAdmin();
+    if (!mounted) return;
+    if (gallery == null || (!gallery.isPublished && !isAdmin)) {
+      setState(() => _loading = false);
+      _reportMissing(AppPaths.albums);
+      return;
+    }
+    final media = await GalleryService.streamGalleryMedia(widget.albumId).first;
+    if (!mounted) return;
+    final index = media.indexWhere((item) => item.id == widget.mediaId);
+    setState(() {
+      _media = media;
+      _loading = false;
+    });
+    if (index < 0) {
+      _reportMissing(AppPaths.album(widget.albumId));
+    }
+  }
+
+  void _reportMissing(String parent) {
+    if (_missingReported) return;
+    _missingReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This photo is no longer available.')),
+      );
+      AppNavigator.replace(parent);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final index = _media.indexWhere((item) => item.id == widget.mediaId);
+    if (index < 0) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: SizedBox.shrink(),
+      );
+    }
+    return MediaViewerScreen(
+      key: ValueKey('album-media-${widget.albumId}'),
+      mediaList: _media,
+      initialIndex: index,
+      onPageChanged: (mediaId) => AppNavigator.replace(
+        AppPaths.albumMedia(widget.albumId, mediaId),
+      ),
+    );
   }
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../app_navigator.dart';
 import '../models/gallery.dart';
 import '../models/gallery_media.dart';
 import '../services/gallery_service.dart';
 import '../services/role_service.dart';
+import '../utils/app_links.dart';
+import '../utils/app_paths.dart';
 import '../widgets/media_upload_dialog.dart';
 import 'media_viewer_screen.dart';
 import '../theme/app_theme.dart';
@@ -11,12 +14,14 @@ class GalleryDetailScreen extends StatefulWidget {
   final Gallery gallery;
   final bool? isAdmin;
   final List<GalleryMedia>? media;
+  final ValueChanged<String>? onOpenMedia;
 
   const GalleryDetailScreen({
     super.key,
     required this.gallery,
     this.isAdmin,
     this.media,
+    this.onOpenMedia,
   });
 
   @override
@@ -56,6 +61,17 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
             expandedHeight: 250,
             pinned: true,
             backgroundColor: AppTheme.primaryColor,
+            actions: [
+              IconButton(
+                key: const Key('album-share'),
+                tooltip: 'Share',
+                icon: const Icon(Icons.share),
+                onPressed: () => AppLinks.copyOrShare(
+                  context,
+                  AppPaths.album(gallery.id),
+                ),
+              ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
                 gallery.title,
@@ -293,7 +309,12 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
     int index,
   ) {
     return GestureDetector(
+      key: Key('album-media-${media.id}'),
       onTap: () {
+        if (widget.onOpenMedia != null) {
+          widget.onOpenMedia!(media.id);
+          return;
+        }
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -390,6 +411,86 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
     showDialog(
       context: context,
       builder: (context) => MediaUploadDialog(gallery: gallery),
+    );
+  }
+}
+
+class GalleryByIdScreen extends StatefulWidget {
+  const GalleryByIdScreen({super.key, required this.galleryId});
+
+  final String galleryId;
+
+  @override
+  State<GalleryByIdScreen> createState() => _GalleryByIdScreenState();
+}
+
+class _GalleryByIdScreenState extends State<GalleryByIdScreen> {
+  Gallery? _gallery;
+  bool _loading = true;
+  bool _missingReported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(GalleryByIdScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.galleryId != widget.galleryId) {
+      _missingReported = false;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final isAdmin = await RoleService.isAdmin();
+    final gallery = await GalleryService.getGallery(widget.galleryId);
+    if (!mounted) return;
+    final allowed = gallery != null && (gallery.isPublished || isAdmin);
+    setState(() {
+      _gallery = allowed ? gallery : null;
+      _loading = false;
+    });
+    if (!allowed) {
+      _reportMissing();
+    }
+  }
+
+  void _reportMissing() {
+    if (_missingReported) return;
+    _missingReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This album is no longer available.')),
+      );
+      AppNavigator.replace(AppPaths.albums);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppTheme.primaryLighter,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final gallery = _gallery;
+    if (gallery == null) {
+      return const Scaffold(
+        backgroundColor: AppTheme.primaryLighter,
+        body: SizedBox.shrink(),
+      );
+    }
+    return GalleryDetailScreen(
+      gallery: gallery,
+      onOpenMedia: (mediaId) => AppNavigator.go(
+        AppPaths.albumMedia(gallery.id, mediaId),
+      ),
     );
   }
 }

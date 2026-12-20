@@ -15,14 +15,7 @@ import '../utils/directory_file_saver.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/admin_web_inbox.dart';
 import '../widgets/directory_export_dialog.dart';
-import 'app_settings_screen.dart';
-import 'compose_notification_screen.dart';
 import 'debug_role_screen.dart';
-import 'edit_home_screen.dart';
-import 'manage_galleries_screen.dart';
-import 'manage_members_screen.dart';
-import 'manage_notices_screen.dart';
-import 'pending_approvals_screen.dart';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({
@@ -124,7 +117,7 @@ class _AdminScreenState extends State<AdminScreen> {
       widget.onOpenFeedback!(id);
       return;
     }
-    AppNavigator.go(AppPaths.feedback);
+    AppNavigator.go(AppPaths.feedbackItem(id));
   }
 
   Future<void> _exportDirectory() async {
@@ -173,46 +166,11 @@ class _AdminScreenState extends State<AdminScreen> {
       widget.onOpenTool!(tool);
       return;
     }
-    switch (tool) {
-      case AdminTool.members:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ManageMembersScreen()),
-        );
-      case AdminTool.home:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const EditHomeScreen()),
-        );
-      case AdminTool.notices:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ManageNoticesScreen()),
-        );
-      case AdminTool.albums:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ManageGalleriesScreen()),
-        );
-      case AdminTool.notifications:
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const ComposeNotificationScreen(),
-          ),
-        );
-      case AdminTool.settings:
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AppSettingsScreen()),
-        );
-      case AdminTool.exportDirectory:
-        _exportDirectory();
-      case AdminTool.importCsv:
-        Navigator.of(context).pushNamed('/admin-import');
-      case AdminTool.clearData:
-        Navigator.of(context).pushNamed('/clear-data');
+    if (tool == AdminTool.exportDirectory) {
+      _exportDirectory();
+      return;
     }
+    AppNavigator.go(AppPaths.pathForAdminTool(tool));
   }
 
   Widget _inbox({
@@ -266,14 +224,7 @@ class _AdminScreenState extends State<AdminScreen> {
       icon: Icons.how_to_reg,
       label: label,
       color: Theme.of(context).colorScheme.primary,
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const PendingApprovalsScreen(),
-          ),
-        );
-      },
+      onTap: () => AppNavigator.go(AppPaths.adminApprovals),
       width: width,
     );
   }
@@ -513,14 +464,7 @@ class _AdminScreenState extends State<AdminScreen> {
                             icon: Icons.people,
                             label: isGroupAdmin ? 'Members' : 'Members',
                             color: colorScheme.primary,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const ManageMembersScreen(),
-                                ),
-                              );
-                            },
+                            onTap: () => _openTool(AdminTool.members),
                             width: buttonWidth,
                           ),
                         ];
@@ -532,71 +476,35 @@ class _AdminScreenState extends State<AdminScreen> {
                               icon: Icons.home_work_outlined,
                               label: 'Home',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const EditHomeScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTool(AdminTool.home),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
                               icon: Icons.settings,
                               label: 'Settings',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const AppSettingsScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTool(AdminTool.settings),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
                               icon: Icons.notifications_active,
                               label: 'Notifications',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const ComposeNotificationScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTool(AdminTool.notifications),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
                               icon: Icons.campaign,
                               label: 'Notices',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const ManageNoticesScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTool(AdminTool.notices),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
                               icon: Icons.photo_library,
                               label: 'Albums',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const ManageGalleriesScreen(),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTool(AdminTool.albums),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
@@ -615,18 +523,14 @@ class _AdminScreenState extends State<AdminScreen> {
                               icon: Icons.upload_file,
                               label: 'Import CSV',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.of(context).pushNamed('/admin-import');
-                              },
+                              onTap: () => _openTool(AdminTool.importCsv),
                               width: buttonWidth,
                             ),
                             _buildSquareButton(
                               icon: Icons.delete_forever,
                               label: 'Clear Data',
                               color: colorScheme.primary,
-                              onTap: () {
-                                Navigator.of(context).pushNamed('/clear-data');
-                              },
+                              onTap: () => _openTool(AdminTool.clearData),
                               width: buttonWidth,
                             ),
                           ]);

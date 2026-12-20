@@ -52,6 +52,50 @@ void main() {
     expect(find.text('Send a message.'), findsOneWidget);
   });
 
+  testWidgets('tapping a conversation reports its id', (tester) async {
+    String? reported;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MessagesScreen(
+          conversations: conversations,
+          messages: const [],
+          currentUid: 'u1',
+          splitLayout: true,
+          onConversationChanged: (id) => reported = id,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('messages-row-a_b')));
+    await tester.pump();
+    expect(reported, 'a_b');
+  });
+
+  testWidgets('system back from a thread reports null', (tester) async {
+    String? reported;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MessagesScreen(
+          conversations: conversations,
+          messages: const [],
+          currentUid: 'u1',
+          splitLayout: false,
+          onConversationChanged: (id) => reported = id,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('messages-row-a_b')));
+    await tester.pump();
+    expect(reported, 'a_b');
+    expect(find.byKey(const Key('chat-thread')), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(reported, isNull);
+    expect(find.byKey(const Key('messages-row-a_b')), findsOneWidget);
+  });
+
   testWidgets('picking a member from New message opens the composer',
       (tester) async {
     await tester.pumpWidget(

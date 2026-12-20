@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prarobdho95/app_navigator.dart';
 import 'package:prarobdho95/utils/home_classmates.dart';
 import 'package:prarobdho95/widgets/home_classmates_card.dart';
 import 'package:prarobdho95/widgets/home_composer_bar.dart';
@@ -46,6 +47,25 @@ void main() {
 
     await tester.tap(find.byKey(const Key('home-classmates-see-all')));
     expect(seeAll, isTrue);
+  });
+
+  testWidgets('classmate tap opens the member directory URL', (tester) async {
+    String? path;
+    AppNavigator.goPath = (value) => path = value;
+    addTearDown(() => AppNavigator.goPath = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeClassmatesCard(
+            members: [_classmate('u1', 'Ada')],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Ada'));
+    expect(path, '/directory/u1');
   });
 
   testWidgets('composer bar shows the share hint', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/gallery.dart';
+import 'package:prarobdho95/models/gallery_media.dart';
 import 'package:prarobdho95/screens/gallery_detail_screen.dart';
 import 'package:prarobdho95/theme/app_theme.dart';
 
@@ -50,5 +51,33 @@ void main() {
     );
 
     expect(find.text('Add Photos'), findsOneWidget);
+  });
+
+  testWidgets('thumbnail tap reports the media id', (tester) async {
+    String? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: GalleryDetailScreen(
+          gallery: _album(),
+          isAdmin: true,
+          media: [
+            GalleryMedia(
+              id: 'm1',
+              galleryId: 'g1',
+              type: MediaType.image,
+              url: 'https://example.com/m1.jpg',
+              uploadedByUid: 'u1',
+              uploadedByName: 'Ada',
+              uploadedAt: DateTime(2024, 1, 1),
+            ),
+          ],
+          onOpenMedia: (id) => opened = id,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('album-media-m1')));
+    expect(opened, 'm1');
   });
 }

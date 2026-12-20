@@ -10,11 +10,13 @@ class AlbumsScreen extends StatelessWidget {
     this.embedded = false,
     this.onClose,
     this.galleries,
+    this.onOpenGallery,
   });
 
   final bool embedded;
   final VoidCallback? onClose;
   final List<Gallery>? galleries;
+  final ValueChanged<String>? onOpenGallery;
 
   String _formatDate(DateTime date) {
     const months = [
@@ -156,6 +158,10 @@ class AlbumsScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       child: InkWell(
         onTap: () {
+          if (onOpenGallery != null) {
+            onOpenGallery!(gallery.id);
+            return;
+          }
           Navigator.push(
             context,
             MaterialPageRoute(
