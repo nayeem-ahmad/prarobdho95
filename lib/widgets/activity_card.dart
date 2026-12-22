@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/post.dart';
 import '../theme/app_theme.dart';
 import '../utils/post_links.dart';
+import '../utils/responsive_utils.dart';
 
 class ActivityCard extends StatelessWidget {
   final Post post;
@@ -31,15 +32,16 @@ class ActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final liked = post.isLikedBy(currentUserUid);
+    final desktop = ResponsiveUtils.isDesktop(context);
     return Card(
       key: const Key('activity-card'),
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: AppTheme.primaryLighter,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppTheme.primaryLight),
-      ),
+      elevation: 2,
+      margin: desktop
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
         child: Column(

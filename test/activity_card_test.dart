@@ -55,7 +55,8 @@ void main() {
     expect(find.byKey(const Key('activity-comment')), findsOneWidget);
 
     final card = tester.widget<Card>(find.byType(Card));
-    expect(card.color, AppTheme.primaryLighter);
+    expect(card.color, Colors.white);
+    expect(card.elevation, 2);
   });
 
   testWidgets('photo card likes without Say hi', (tester) async {
