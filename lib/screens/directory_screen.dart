@@ -15,10 +15,12 @@ import '../app_navigator.dart';
 import '../utils/app_paths.dart';
 import '../utils/app_links.dart';
 import '../utils/directory_columns.dart';
+import '../utils/directory_web_layout.dart';
 import '../utils/messaging_launch.dart';
 import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
+import '../widgets/directory_master_detail.dart';
 import '../widgets/directory_search_bar.dart';
 import '../widgets/directory_web_table.dart';
 import '../widgets/presence_badge.dart';
@@ -82,10 +84,20 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   @override
   void didUpdateWidget(DirectoryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedUserId == widget.selectedUserId) return;
+    if (oldWidget.selectedUserId == widget.selectedUserId &&
+        oldWidget.selectedUserEdit == widget.selectedUserEdit) {
+      return;
+    }
     _missingMemberReported = false;
     _fetchingMemberId = null;
-    if (widget.selectedUserId == null && widget.onSelectionChanged != null) {
+    if (widget.onSelectionChanged == null) return;
+    if (widget.selectedUserId == null) {
+      _selectedUserId = null;
+      _selectedUserData = null;
+      _selectedUserEditMode = false;
+      return;
+    }
+    if (_selectedUserId != widget.selectedUserId) {
       _selectedUserId = null;
       _selectedUserData = null;
       _selectedUserEditMode = false;
@@ -99,6 +111,11 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   bool get _shownEdit => widget.onSelectionChanged != null
       ? widget.selectedUserEdit
       : _selectedUserEditMode;
+
+  bool get _hasShownMember =>
+      _shownUserId != null &&
+      _selectedUserData != null &&
+      _selectedUserId == _shownUserId;
 
   void _syncPathSelection(List<QueryDocumentSnapshot> docs) {
     final id = _shownUserId;
@@ -352,15 +369,12 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   void _selectUser(String userId, Map<String, dynamic> userData, {bool editMode = false}) {
-    if (widget.onSelectionChanged != null) {
-      widget.onSelectionChanged!(userId, edit: editMode);
-      return;
-    }
     setState(() {
       _selectedUserId = userId;
       _selectedUserData = userData;
       _selectedUserEditMode = editMode;
     });
+    widget.onSelectionChanged?.call(userId, edit: editMode);
   }
 
   void _clearSelection() {
@@ -416,88 +430,100 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   Widget _buildWebLayout(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final listWidth = screenWidth * 0.70; // 70% for list
-    
-    return Row(
-      children: [
-        // Left panel - Member list with search bar (70%)
-        SizedBox(
-          width: listWidth,
-          child: Column(
-            children: [
-              // Search bar at top with filter icon
-              _buildSearchBar(showColumnPicker: true),
-              // Inline filter options for web
-              if (_showFilters) _buildWebFilterOptions(),
-              // Filter chips showing active filters
-              if (hasActiveFilters() && !_showFilters) _buildFilterChips(),
-              // Member table
-              Expanded(
-                child: _buildMemberTable(),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final split = DirectoryWebLayout.useMasterDetail(constraints.maxWidth);
+        if (!split) {
+          if (_shownUserId != null) {
+            return _buildWebDetailPane(
+              closeTooltip: 'Close',
+            );
+          }
+          return _buildWebListPane();
+        }
+        return DirectoryMasterDetail(
+          list: _buildWebListPane(),
+          detail: _buildWebDetailPane(
+            closeTooltip: 'Close and show Insights',
           ),
-        ),
-        const VerticalDivider(width: 1),
-        // Right panel - Member details or Insights (30%)
+        );
+      },
+    );
+  }
+
+  Widget _buildWebListPane() {
+    return Column(
+      children: [
+        _buildSearchBar(showColumnPicker: true),
+        if (_showFilters) _buildWebFilterOptions(),
+        if (hasActiveFilters() && !_showFilters) _buildFilterChips(),
         Expanded(
-          child: _shownUserId != null && _selectedUserData != null
-              ? Column(
-                  children: [
-                    // Header with close button
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        border: Border(
-                          bottom: BorderSide(color: Colors.grey.shade200),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.person, size: 20, color: Colors.grey.shade600),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Member Details',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            key: const Key('member-share'),
-                            icon: const Icon(Icons.share, size: 20),
-                            tooltip: 'Share',
-                            onPressed: () => AppLinks.copyOrShare(
-                              context,
-                              AppPaths.member(_shownUserId!),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close, size: 20),
-                            onPressed: _clearSelection,
-                            tooltip: 'Close and show Insights',
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: UserDetailScreen(
-                        key: ValueKey('${_shownUserId}_${_shownEdit}'),
-                        userId: _shownUserId!,
-                        userData: _selectedUserData!,
-                        isEmbedded: true,
-                        initialEditing: _shownEdit,
-                        canEditOthers: _isAdmin || _isSuperAdmin,
-                      ),
-                    ),
-                  ],
-                )
-              : _shownUserId != null
-                  ? const Center(child: CircularProgressIndicator())
-                  : _buildInsightsPanel(),
+          child: _buildMemberTable(),
         ),
       ],
     );
+  }
+
+  Widget _buildWebDetailPane({required String closeTooltip}) {
+    if (_hasShownMember) {
+      return Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              border: Border(
+                bottom: BorderSide(color: Colors.grey.shade200),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.person, size: 20, color: Colors.grey.shade600),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Member Details',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  key: const Key('member-share'),
+                  icon: const Icon(Icons.share, size: 20),
+                  tooltip: 'Share',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => AppLinks.copyOrShare(
+                    context,
+                    AppPaths.member(_shownUserId!),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: _clearSelection,
+                  tooltip: closeTooltip,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: UserDetailScreen(
+              key: ValueKey('${_shownUserId}_${_shownEdit}'),
+              userId: _shownUserId!,
+              userData: _selectedUserData!,
+              isEmbedded: true,
+              initialEditing: _shownEdit,
+              canEditOthers: _isAdmin || _isSuperAdmin,
+            ),
+          ),
+        ],
+      );
+    }
+    if (_shownUserId != null) {
+      _loadMissingMember(_shownUserId!);
+      return const Center(child: CircularProgressIndicator());
+    }
+    return _buildInsightsPanel();
   }
 
   Widget _buildWebFilterOptions() {
@@ -1137,7 +1163,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                 if (_shownUserId != null) {
                   _loadMissingMember(_shownUserId!);
-                  if (_selectedUserData != null) {
+                  if (_hasShownMember) {
                     return UserDetailScreen(
                       userId: _shownUserId!,
                       userData: _selectedUserData!,
@@ -1162,7 +1188,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
               final filteredUsers = _filterAndSortUsers(docs);
 
               if (_shownUserId != null) {
-                if (_selectedUserData == null) {
+                if (!_hasShownMember) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 return UserDetailScreen(

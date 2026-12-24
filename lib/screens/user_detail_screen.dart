@@ -22,6 +22,7 @@ import '../utils/directory_columns.dart';
 import '../utils/messaging_launch.dart';
 import '../widgets/family_card.dart';
 import '../widgets/presence_badge.dart';
+import '../widgets/profile_section_card.dart';
 
 class UserDetailScreen extends StatefulWidget {
   final String userId;
@@ -582,7 +583,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20.0),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -674,6 +675,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 3,
                       ),
                       if (widget.userData['email'] != null)
                         Padding(
@@ -684,6 +687,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                               fontSize: 14,
                               color: Colors.grey.shade600,
                             ),
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
                           ),
                         ),
                       if (_isCurrentUser())
@@ -805,10 +811,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 const SizedBox(height: 32),
 
                 // Personal Information Section
-                _buildSectionCard(
-                  'Personal Information',
-                  Icons.person,
-                  [
+                ProfileSectionCard(
+                  title: 'Personal Information',
+                  icon: Icons.person,
+                  children: [
                     _buildTextField('Nickname', _nickNameController, Icons.badge_outlined),
                     _buildDateField('Date of Birth', _dobController, Icons.cake),
                     _buildDropdownField('Blood Group', _selectedBloodGroup, ProfileConstants.bloodGroups, (value) {
@@ -830,10 +836,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   ),
 
                 // Contact Information Section
-                _buildSectionCard(
-                  'Contact Information',
-                  Icons.contact_phone,
-                  [
+                ProfileSectionCard(
+                  title: 'Contact Information',
+                  icon: Icons.contact_phone,
+                  children: [
                     _buildTextField('Mobile Number', _phoneController, Icons.phone),
                     _buildTextField('Alternate Phone', _altPhoneController, Icons.phone_android),
                     _buildTextField('Current Address', _addressController, Icons.location_on, maxLines: 2),
@@ -849,10 +855,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 ),
 
                 // Academic Information Section
-                _buildSectionCard(
-                  'Academic Information',
-                  Icons.school,
-                  [
+                ProfileSectionCard(
+                  title: 'Academic Information',
+                  icon: Icons.school,
+                  children: [
                     _buildTextField('Student ID', _studentIdController, Icons.badge),
                     _buildDropdownField('Department', _selectedDepartment, ProfileConstants.departments, (value) {
                       setState(() => _selectedDepartment = value);
@@ -860,10 +866,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   ],
                 ),
 
-                _buildSectionCard(
-                  'Hall Information',
-                  Icons.apartment_outlined,
-                  [
+                ProfileSectionCard(
+                  title: 'Hall Information',
+                  icon: Icons.apartment_outlined,
+                  children: [
                     _buildDropdownField('Hall Name', _selectedHall, ProfileConstants.halls, (value) {
                       setState(() => _selectedHall = value);
                     }, Icons.apartment_outlined),
@@ -882,10 +888,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 ),
 
                 // Professional Information Section
-                _buildSectionCard(
-                  'Professional Information',
-                  Icons.work,
-                  [
+                ProfileSectionCard(
+                  title: 'Professional Information',
+                  icon: Icons.work,
+                  children: [
                     _buildTextField('Profession', _professionController, Icons.business_center),
                     _buildTextField('Professional Details', _professionalDetailsController, Icons.description, maxLines: 2),
                     _buildTextField('Company', _companyController, Icons.business),
@@ -894,10 +900,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 ),
 
                 // Additional Information Section
-                _buildSectionCard(
-                  'Additional',
-                  Icons.more_horiz,
-                  [
+                ProfileSectionCard(
+                  title: 'Additional',
+                  icon: Icons.more_horiz,
+                  children: [
                     _buildDropdownField('Polo Size', _selectedPoloSize, ProfileConstants.shirtSizes, (value) {
                       setState(() => _selectedPoloSize = value);
                     }, Icons.checkroom),
@@ -950,40 +956,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     );
   }
 
-  Widget _buildSectionCard(String title, IconData icon, List<Widget> children) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: Colors.blue.shade700, size: 24),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue.shade700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTextField(
     String label,
     TextEditingController controller,
@@ -993,15 +965,17 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
+    final canChange = _isEditing && _canEdit;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
-        enabled: _isEditing && _canEdit,
+        readOnly: !canChange,
         maxLines: maxLines,
         keyboardType: keyboardType,
         inputFormatters: inputFormatters,
         validator: validator,
+        style: const TextStyle(color: Colors.black87),
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon),
@@ -1009,29 +983,30 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             borderRadius: BorderRadius.circular(8),
           ),
           filled: true,
-          fillColor: _isEditing ? Colors.white : Colors.grey.shade100,
+          fillColor: canChange ? Colors.white : Colors.grey.shade100,
         ),
       ),
     );
   }
 
   Widget _buildDateField(String label, TextEditingController controller, IconData icon) {
+    final canChange = _isEditing && _canEdit;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
-        enabled: _isEditing && _canEdit,
         readOnly: true,
-        onTap: _isEditing ? _selectDate : null,
+        onTap: canChange ? _selectDate : null,
+        style: const TextStyle(color: Colors.black87),
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon),
-          suffixIcon: _isEditing ? const Icon(Icons.calendar_today) : null,
+          suffixIcon: canChange ? const Icon(Icons.calendar_today) : null,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
           ),
           filled: true,
-          fillColor: _isEditing ? Colors.white : Colors.grey.shade100,
+          fillColor: canChange ? Colors.white : Colors.grey.shade100,
         ),
       ),
     );
@@ -1040,7 +1015,29 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   Widget _buildDropdownField(String label, String? value, List<String> items, Function(String?) onChanged, IconData icon) {
     // Only use the value if it exists in the items list, otherwise treat as null
     final validValue = (value != null && value.isNotEmpty && items.contains(value)) ? value : null;
-    
+    final canChange = _isEditing && _canEdit;
+    final display = validValue ?? 'Not specified';
+
+    if (!canChange) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: TextFormField(
+          initialValue: display,
+          readOnly: true,
+          style: const TextStyle(color: Colors.black87),
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            filled: true,
+            fillColor: Colors.grey.shade100,
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
@@ -1052,13 +1049,16 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
             borderRadius: BorderRadius.circular(8),
           ),
           filled: true,
-          fillColor: _isEditing ? Colors.white : Colors.grey.shade100,
+          fillColor: Colors.white,
         ),
         items: [
           const DropdownMenuItem<String>(value: null, child: Text('Not specified')),
-          ...items.map((item) => DropdownMenuItem<String>(value: item, child: Text(item))),
+          ...items.map((item) => DropdownMenuItem<String>(
+                value: item,
+                child: Text(item, overflow: TextOverflow.ellipsis),
+              )),
         ],
-        onChanged: (_isEditing && _canEdit) ? onChanged : null,
+        onChanged: onChanged,
         isExpanded: true,
         menuMaxHeight: 360,
       ),
