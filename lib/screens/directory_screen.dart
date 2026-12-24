@@ -19,6 +19,7 @@ import '../utils/messaging_launch.dart';
 import '../utils/responsive_utils.dart';
 import 'user_detail_screen.dart';
 import 'member_form_screen.dart';
+import '../widgets/directory_search_bar.dart';
 import '../widgets/directory_web_table.dart';
 import '../widgets/presence_badge.dart';
 import '../widgets/role_assignment_dialog.dart';
@@ -426,7 +427,7 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           child: Column(
             children: [
               // Search bar at top with filter icon
-              _buildWebSearchBar(),
+              _buildSearchBar(showColumnPicker: true),
               // Inline filter options for web
               if (_showFilters) _buildWebFilterOptions(),
               // Filter chips showing active filters
@@ -500,6 +501,90 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   Widget _buildWebFilterOptions() {
+    Widget departmentField() => DropdownButtonFormField<String>(
+          value: _selectedDepartment,
+          decoration: InputDecoration(
+            labelText: 'Department',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All')),
+            ..._departmentOptions.map((d) => DropdownMenuItem(value: d, child: Text(d))),
+          ],
+          onChanged: (value) => setState(() => _selectedDepartment = value),
+        );
+
+    Widget hallField() => DropdownButtonFormField<String>(
+          value: _selectedHall,
+          decoration: InputDecoration(
+            labelText: 'Hall',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All')),
+            ..._hallOptions.map((h) => DropdownMenuItem(
+                  value: h,
+                  child: Text(h, overflow: TextOverflow.ellipsis),
+                )),
+          ],
+          onChanged: (value) => setState(() => _selectedHall = value),
+        );
+
+    Widget professionField() => DropdownButtonFormField<String>(
+          value: _selectedProfession,
+          decoration: InputDecoration(
+            labelText: 'Profession',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All')),
+            ..._professionOptions.map((p) => DropdownMenuItem(
+                  value: p,
+                  child: Text(p, overflow: TextOverflow.ellipsis),
+                )),
+          ],
+          onChanged: (value) => setState(() => _selectedProfession = value),
+        );
+
+    Widget districtField() => DropdownButtonFormField<String>(
+          value: _selectedDistrict,
+          decoration: InputDecoration(
+            labelText: 'District',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All')),
+            ..._districtOptions.map((d) => DropdownMenuItem(
+                  value: d,
+                  child: Text(d, overflow: TextOverflow.ellipsis),
+                )),
+          ],
+          onChanged: (value) => setState(() => _selectedDistrict = value),
+        );
+
+    Widget bloodGroupField() => DropdownButtonFormField<String>(
+          value: _selectedBloodGroup,
+          decoration: InputDecoration(
+            labelText: 'Blood Group',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            isDense: true,
+          ),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('All')),
+            ..._bloodGroupOptions.map((b) => DropdownMenuItem(value: b, child: Text(b))),
+          ],
+          onChanged: (value) => setState(() => _selectedBloodGroup = value),
+        );
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -531,191 +616,76 @@ class DirectoryScreenState extends State<DirectoryScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedDepartment,
-                  decoration: InputDecoration(
-                    labelText: 'Department',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._departmentOptions.map((d) => DropdownMenuItem(value: d, child: Text(d))),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = constraints.maxWidth < 520;
+              if (stack) {
+                return Column(
+                  children: [
+                    departmentField(),
+                    const SizedBox(height: 12),
+                    hallField(),
+                    const SizedBox(height: 12),
+                    professionField(),
+                    const SizedBox(height: 12),
+                    districtField(),
+                    const SizedBox(height: 12),
+                    bloodGroupField(),
                   ],
-                  onChanged: (value) => setState(() => _selectedDepartment = value),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 4,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedHall,
-                  decoration: InputDecoration(
-                    labelText: 'Hall',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
+                );
+              }
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(flex: 2, child: departmentField()),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 4, child: hallField()),
+                    ],
                   ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._hallOptions.map((h) => DropdownMenuItem(
-                      value: h,
-                      child: Text(h, overflow: TextOverflow.ellipsis),
-                    )),
-                  ],
-                  onChanged: (value) => setState(() => _selectedHall = value),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 4,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedProfession,
-                  decoration: InputDecoration(
-                    labelText: 'Profession',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(flex: 4, child: professionField()),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 3, child: districtField()),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: bloodGroupField()),
+                    ],
                   ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._professionOptions.map((p) => DropdownMenuItem(
-                      value: p, 
-                      child: Text(p, overflow: TextOverflow.ellipsis),
-                    )),
-                  ],
-                  onChanged: (value) => setState(() => _selectedProfession = value),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 3,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedDistrict,
-                  decoration: InputDecoration(
-                    labelText: 'District',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._districtOptions.map((d) => DropdownMenuItem(
-                      value: d, 
-                      child: Text(d, overflow: TextOverflow.ellipsis),
-                    )),
-                  ],
-                  onChanged: (value) => setState(() => _selectedDistrict = value),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedBloodGroup,
-                  decoration: InputDecoration(
-                    labelText: 'Blood Group',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
-                    ..._bloodGroupOptions.map((b) => DropdownMenuItem(value: b, child: Text(b))),
-                  ],
-                  onChanged: (value) => setState(() => _selectedBloodGroup = value),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildWebSearchBar() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Colors.grey.shade200),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search by name, ID, email, or phone...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          setState(() {
-                            _searchController.clear();
-                            _searchQuery = '';
-                          });
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: Colors.grey.shade100,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value.toLowerCase();
-                });
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          DirectoryColumnPickerButton(
-            visibleColumnIds: _visibleColumns,
-            onToggle: _toggleVisibleColumn,
-            onShowAll: _showAllColumns,
-          ),
-          const SizedBox(width: 8),
-          // Filter button beside search
-          Container(
-            decoration: BoxDecoration(
-              color: hasActiveFilters() ? Colors.blue.shade50 : Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(12),
-              border: hasActiveFilters() 
-                  ? Border.all(color: Colors.blue.shade300) 
-                  : null,
-            ),
-            child: IconButton(
-              icon: Badge(
-                isLabelVisible: hasActiveFilters(),
-                child: Icon(
-                  Icons.filter_list,
-                  size: 22,
-                  color: hasActiveFilters() ? Colors.blue.shade700 : Colors.grey.shade700,
-                ),
-              ),
-              onPressed: toggleFilters,
-              tooltip: 'Filters',
-            ),
-          ),
-        ],
-      ),
+  Widget _buildSearchBar({bool showColumnPicker = false}) {
+    return DirectorySearchBar(
+      controller: _searchController,
+      searchQuery: _searchQuery,
+      hasActiveFilters: hasActiveFilters(),
+      onQueryChanged: (value) {
+        setState(() {
+          _searchQuery = value.toLowerCase();
+        });
+      },
+      onClearQuery: () {
+        setState(() {
+          _searchController.clear();
+          _searchQuery = '';
+        });
+      },
+      onToggleFilters: toggleFilters,
+      trailing: showColumnPicker
+          ? DirectoryColumnPickerButton(
+              visibleColumnIds: _visibleColumns,
+              onToggle: _toggleVisibleColumn,
+              onShowAll: _showAllColumns,
+            )
+          : null,
     );
   }
 
@@ -728,63 +698,47 @@ class DirectoryScreenState extends State<DirectoryScreen> {
           bottom: BorderSide(color: Colors.grey.shade200),
         ),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (_selectedDepartment != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedDepartment!),
-                onDeleted: () => setState(() => _selectedDepartment = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedDepartment!),
+              onDeleted: () => setState(() => _selectedDepartment = null),
+              deleteIconColor: Colors.grey,
             ),
           if (_selectedHall != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedHall!),
-                onDeleted: () => setState(() => _selectedHall = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedHall!),
+              onDeleted: () => setState(() => _selectedHall = null),
+              deleteIconColor: Colors.grey,
             ),
           if (_selectedProfession != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedProfession!),
-                onDeleted: () => setState(() => _selectedProfession = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedProfession!),
+              onDeleted: () => setState(() => _selectedProfession = null),
+              deleteIconColor: Colors.grey,
             ),
           if (_selectedDistrict != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedDistrict!),
-                onDeleted: () => setState(() => _selectedDistrict = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedDistrict!),
+              onDeleted: () => setState(() => _selectedDistrict = null),
+              deleteIconColor: Colors.grey,
             ),
           if (_selectedCountry != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedCountry!),
-                onDeleted: () => setState(() => _selectedCountry = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedCountry!),
+              onDeleted: () => setState(() => _selectedCountry = null),
+              deleteIconColor: Colors.grey,
             ),
           if (_selectedBloodGroup != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Chip(
-                label: Text(_selectedBloodGroup!),
-                onDeleted: () => setState(() => _selectedBloodGroup = null),
-                deleteIconColor: Colors.grey,
-              ),
+            Chip(
+              label: Text(_selectedBloodGroup!),
+              onDeleted: () => setState(() => _selectedBloodGroup = null),
+              deleteIconColor: Colors.grey,
             ),
-          const Spacer(),
           TextButton(
             onPressed: () {
               setState(_resetFilters);
@@ -1156,10 +1110,14 @@ class DirectoryScreenState extends State<DirectoryScreen> {
   }
 
   Widget _buildMobileLayout(BuildContext context) {
+    final showingMember = _shownUserId != null;
     return Stack(
       children: [
         Column(
           children: [
+            if (!showingMember) _buildSearchBar(),
+            if (!showingMember && hasActiveFilters() && !_showFilters)
+              _buildFilterChips(),
             Expanded(
               child: StreamBuilder<Set<String>>(
                 stream: PresenceService.watchOnlineIds(),
