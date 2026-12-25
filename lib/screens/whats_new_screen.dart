@@ -5,6 +5,7 @@ import '../models/post.dart';
 import '../models/notice.dart';
 import '../services/notice_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/post_markdown.dart';
 
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key});
@@ -362,10 +363,9 @@ class _PostCard extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  post.text,
+                child: PostMarkdown(
+                  data: post.text,
                   maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, height: 1.4),
                 ),
               ),

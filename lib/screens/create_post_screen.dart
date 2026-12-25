@@ -8,6 +8,7 @@ import '../services/role_service.dart';
 import '../models/poll.dart';
 import '../models/post.dart';
 import '../app_navigator.dart';
+import '../widgets/markdown_composer.dart';
 import '../widgets/member_tag_selector.dart';
 import '../widgets/poll_composer.dart';
 import '../widgets/post_date_time_field.dart';
@@ -45,7 +46,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   void initState() {
     super.initState();
     _postDateTime = DateTime.now();
+    _textController.addListener(_onTextChanged);
     _loadAdmin();
+  }
+
+  void _onTextChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadAdmin() async {
@@ -142,20 +148,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Text input
-            TextField(
+            MarkdownComposer(
               controller: _textController,
-              decoration: InputDecoration(
-                hintText: _pollEnabled
-                    ? 'Ask a question...'
-                    : 'What\'s on your mind?',
-                border: InputBorder.none,
-              ),
-              maxLines: null,
+              fieldKey: const Key('post-text-field'),
+              labelText: null,
+              hint: _pollEnabled
+                  ? 'Ask a question...'
+                  : 'What\'s on your mind?',
               minLines: 5,
-              textCapitalization: TextCapitalization.sentences,
+              maxLines: null,
+              maxLength: null,
+              border: InputBorder.none,
               style: const TextStyle(fontSize: 16),
-              onChanged: (_) => setState(() {}),
+              textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 16),
 

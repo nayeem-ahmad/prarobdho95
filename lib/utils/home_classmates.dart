@@ -34,9 +34,16 @@ String classmateSubtitle(Map<String, dynamic> data) {
 List<Classmate> pickClassmates(
   Iterable<MapEntry<String, Map<String, dynamic>>> users, {
   int limit = 8,
+  String? viewerDepartment,
+  bool allDepartments = false,
 }) {
+  final dept = (viewerDepartment ?? '').trim();
   final visible = users
       .where((entry) => MembershipAccess.isVisibleInDirectory(entry.value))
+      .where((entry) {
+        if (allDepartments || dept.isEmpty) return true;
+        return (ProfileConstants.departmentFrom(entry.value) ?? '') == dept;
+      })
       .map((entry) => Classmate(id: entry.key, data: entry.value))
       .toList();
   visible.sort((a, b) {

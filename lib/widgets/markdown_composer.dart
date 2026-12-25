@@ -11,14 +11,28 @@ class MarkdownComposer extends StatelessWidget {
     this.enabled = true,
     this.errorText,
     this.minLines = 4,
+    this.maxLines = 8,
+    this.fieldKey = const Key('feedback-description-field'),
+    this.labelText = 'Description',
+    this.border,
+    this.style,
+    this.textCapitalization = TextCapitalization.none,
+    this.onChanged,
   });
 
   final TextEditingController controller;
   final String? hint;
-  final int maxLength;
+  final int? maxLength;
   final bool enabled;
   final String? errorText;
   final int minLines;
+  final int? maxLines;
+  final Key fieldKey;
+  final String? labelText;
+  final InputBorder? border;
+  final TextStyle? style;
+  final TextCapitalization textCapitalization;
+  final ValueChanged<String>? onChanged;
 
   void _wrap(String left, String right) {
     FeedbackMarkdown.wrap(controller, left: left, right: right);
@@ -69,16 +83,23 @@ class MarkdownComposer extends StatelessWidget {
           ],
         ),
         TextField(
-          key: const Key('feedback-description-field'),
+          key: fieldKey,
           controller: controller,
           minLines: minLines,
-          maxLines: 8,
+          maxLines: maxLines,
           maxLength: maxLength,
           enabled: enabled,
+          style: style,
+          textCapitalization: textCapitalization,
+          onChanged: onChanged,
           decoration: InputDecoration(
-            labelText: 'Description',
+            labelText: labelText,
             hintText: hint,
             errorText: errorText,
+            border: border,
+            enabledBorder: border,
+            focusedBorder: border,
+            disabledBorder: border,
           ),
         ),
       ],

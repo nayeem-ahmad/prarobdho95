@@ -10,8 +10,10 @@ import '../services/role_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_paths.dart';
 import '../utils/home_feed_layout.dart';
+import '../utils/feedback_markdown.dart';
 import '../utils/post_links.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/post_markdown.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 import 'edit_post_screen.dart';
@@ -289,7 +291,7 @@ class UpdatesScreenState extends State<UpdatesScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
-                  '${post.scheduledSubtitle}\n${post.text}',
+                  '${post.scheduledSubtitle}\n${FeedbackMarkdown.plainText(post.text)}',
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -645,8 +647,9 @@ class _PostCardState extends State<_PostCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    final preview = FeedbackMarkdown.plainText(widget.post.text);
                     final textSpan = TextSpan(
-                      text: widget.post.text,
+                      text: preview,
                       style: const TextStyle(fontSize: 15),
                     );
                     final textPainter = TextPainter(
@@ -660,13 +663,10 @@ class _PostCardState extends State<_PostCard> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.post.text,
+                        PostMarkdown(
+                          data: widget.post.text,
                           style: const TextStyle(fontSize: 15),
                           maxLines: _isTextExpanded ? null : 3,
-                          overflow: _isTextExpanded
-                              ? null
-                              : TextOverflow.ellipsis,
                         ),
                         if (isTextLong)
                           GestureDetector(
@@ -1060,11 +1060,10 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
                   ),
                   if (widget.post.text.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      widget.post.text,
+                    PostMarkdown(
+                      data: widget.post.text,
                       style: const TextStyle(fontSize: 13),
                       maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                   if (hasPoll) ...[

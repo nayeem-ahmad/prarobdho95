@@ -68,6 +68,48 @@ void main() {
     expect(path, '/directory/u1');
   });
 
+  testWidgets('shows my department and All departments when a department is set',
+      (tester) async {
+    var showAll = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeClassmatesCard(
+            members: [_classmate('u1', 'Ada', dept: 'CSE')],
+            viewerDepartment: 'CSE',
+            showAllDepartments: showAll,
+            onShowAllChanged: (value) => showAll = value,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('home-classmates-my-dept')), findsOneWidget);
+    expect(find.text('CSE'), findsWidgets);
+    expect(find.byKey(const Key('home-classmates-all-depts')), findsOneWidget);
+    expect(find.text('All departments'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('home-classmates-all-depts')));
+    expect(showAll, isTrue);
+  });
+
+  testWidgets('hides department toggle when the viewer has no department',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeClassmatesCard(
+            members: [_classmate('u1', 'Ada')],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('home-classmates-my-dept')), findsNothing);
+    expect(find.byKey(const Key('home-classmates-all-depts')), findsNothing);
+    expect(find.text('All departments'), findsNothing);
+  });
+
   testWidgets('composer bar shows the share hint', (tester) async {
     var tapped = false;
     await tester.pumpWidget(

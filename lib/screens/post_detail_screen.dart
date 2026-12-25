@@ -10,6 +10,7 @@ import '../utils/app_paths.dart';
 import '../utils/post_links.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/post_markdown.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
 
@@ -323,7 +324,10 @@ class _PostDetailBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (post.text.isNotEmpty)
-                  Text(post.text, style: const TextStyle(fontSize: 15)),
+                  PostMarkdown(
+                    data: post.text,
+                    style: const TextStyle(fontSize: 15),
+                  ),
                 if (post.imageUrl != null) ...[
                   const SizedBox(height: 16),
                   ClipRRect(

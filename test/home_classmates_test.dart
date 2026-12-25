@@ -83,4 +83,39 @@ void main() {
     expect(picked.map((c) => c.id), ['a', 'c', 'b']);
     expect(picked.first.displayName, 'Nayeem');
   });
+
+  test('pickClassmates keeps the viewer department unless allDepartments', () {
+    final users = [
+      _member('ce1', name: 'Ada', studentId: '95100001', department: 'CE'),
+      _member('cse1', name: 'Nayeem', studentId: '95100002', department: 'CSE'),
+      _member('ce2', name: 'Zara', studentId: '95100003', department: 'CE'),
+      _member('eee1', name: 'Omar', studentId: '95100004', department: 'EEE'),
+    ];
+
+    final mine = pickClassmates(users, viewerDepartment: 'CSE');
+    expect(mine.map((c) => c.id), ['cse1']);
+
+    final all = pickClassmates(
+      users,
+      viewerDepartment: 'CSE',
+      allDepartments: true,
+    );
+    expect(all.map((c) => c.id), ['ce1', 'cse1', 'ce2', 'eee1']);
+  });
+
+  test('pickClassmates shows every department when the viewer has none', () {
+    final users = [
+      _member('ce1', name: 'Ada', studentId: '95100001', department: 'CE'),
+      _member('cse1', name: 'Nayeem', studentId: '95100002', department: 'CSE'),
+    ];
+
+    expect(
+      pickClassmates(users, viewerDepartment: '').map((c) => c.id),
+      ['ce1', 'cse1'],
+    );
+    expect(
+      pickClassmates(users).map((c) => c.id),
+      ['ce1', 'cse1'],
+    );
+  });
 }

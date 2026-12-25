@@ -9,16 +9,23 @@ class HomeClassmatesCard extends StatelessWidget {
   final List<Classmate> members;
   final VoidCallback? onSeeAll;
   final ValueChanged<Classmate>? onTap;
+  final String? viewerDepartment;
+  final bool showAllDepartments;
+  final ValueChanged<bool>? onShowAllChanged;
 
   const HomeClassmatesCard({
     super.key,
     required this.members,
     this.onSeeAll,
     this.onTap,
+    this.viewerDepartment,
+    this.showAllDepartments = false,
+    this.onShowAllChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final department = (viewerDepartment ?? '').trim();
     return Card(
       key: const Key('home-classmates'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -49,6 +56,30 @@ class HomeClassmatesCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (department.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilterChip(
+                      key: const Key('home-classmates-my-dept'),
+                      label: Text(department),
+                      selected: !showAllDepartments,
+                      showCheckmark: false,
+                      onSelected: (_) => onShowAllChanged?.call(false),
+                    ),
+                    FilterChip(
+                      key: const Key('home-classmates-all-depts'),
+                      label: const Text('All departments'),
+                      selected: showAllDepartments,
+                      showCheckmark: false,
+                      onSelected: (_) => onShowAllChanged?.call(true),
+                    ),
+                  ],
+                ),
+              ),
             for (final member in members)
               ListTile(
                 key: Key('home-classmate-${member.id}'),

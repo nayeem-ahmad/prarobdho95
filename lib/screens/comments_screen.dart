@@ -5,6 +5,7 @@ import '../services/post_service.dart';
 import '../services/firebase_service.dart';
 import '../services/role_service.dart';
 import '../utils/post_links.dart';
+import '../widgets/post_markdown.dart';
 import 'edit_post_screen.dart';
 
 class CommentsScreen extends StatefulWidget {
@@ -136,11 +137,10 @@ class _CommentsScreenState extends State<CommentsScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  widget.post.text,
+                PostMarkdown(
+                  data: widget.post.text,
                   style: const TextStyle(fontSize: 14),
                   maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
