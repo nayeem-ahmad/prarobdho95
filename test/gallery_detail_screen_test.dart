@@ -80,4 +80,49 @@ void main() {
     await tester.tap(find.byKey(const Key('album-media-m1')));
     expect(opened, 'm1');
   });
+
+  testWidgets('each item shows timestamp and contributor identity',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: GalleryDetailScreen(
+          gallery: _album(),
+          isAdmin: true,
+          media: [
+            GalleryMedia(
+              id: 'm1',
+              galleryId: 'g1',
+              type: MediaType.image,
+              url: 'https://example.com/m1.jpg',
+              uploadedByUid: 'u1',
+              uploadedByName: 'Nayeem Ahmad',
+              uploadedByStudentId: '9512345',
+              uploadedByDepartment: 'CSE',
+              uploadedAt: DateTime(2024, 12, 19, 15, 45),
+            ),
+            GalleryMedia(
+              id: 'm2',
+              galleryId: 'g1',
+              type: MediaType.video,
+              url: 'https://example.com/m2.mp4',
+              thumbnailUrl: 'https://example.com/m2.jpg',
+              uploadedByUid: 'u2',
+              uploadedByName: 'Ayesha Rahman',
+              uploadedByStudentId: '9501122',
+              uploadedByDepartment: 'EEE',
+              uploadedAt: DateTime(2024, 12, 20, 9, 5),
+            ),
+          ],
+          onOpenMedia: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('album-media-meta-m1')), findsOneWidget);
+    expect(find.text('Nayeem Ahmad · 9512345 · CSE'), findsOneWidget);
+    expect(find.text('19 Dec 2024, 3:45 PM'), findsOneWidget);
+    expect(find.text('Ayesha Rahman · 9501122 · EEE'), findsOneWidget);
+    expect(find.text('20 Dec 2024, 9:05 AM'), findsOneWidget);
+  });
 }

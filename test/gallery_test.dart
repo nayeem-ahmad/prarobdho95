@@ -99,4 +99,108 @@ void main() {
     expect(media.caption, '');
     expect(media.type, MediaType.video);
   });
+
+  test('contributor student id and department round-trip', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem Ahmad',
+      'uploadedByStudentId': '9512345',
+      'uploadedByDepartment': 'CSE',
+      'uploadedAt': DateTime(2024, 12, 19, 15, 45),
+    });
+    expect(media.uploadedByStudentId, '9512345');
+    expect(media.uploadedByDepartment, 'CSE');
+    expect(media.toFirestore()['uploadedByStudentId'], '9512345');
+    expect(media.toFirestore()['uploadedByDepartment'], 'CSE');
+  });
+
+  test('missing contributor identity reads as empty', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 1, 15),
+    });
+    expect(media.uploadedByStudentId, '');
+    expect(media.uploadedByDepartment, '');
+  });
+
+  test('contributorLabel is name, student id, and department', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem Ahmad',
+      'uploadedByStudentId': '9512345',
+      'uploadedByDepartment': 'CSE',
+      'uploadedAt': DateTime(2024, 12, 19, 15, 45),
+    });
+    expect(media.contributorLabel, 'Nayeem Ahmad · 9512345 · CSE');
+  });
+
+  test('contributorLabel skips blank identity fields', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19, 15, 45),
+    });
+    expect(media.contributorLabel, 'Nayeem');
+  });
+
+  test('uploadedAtLabel is a date and time stamp', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19, 15, 45),
+    });
+    expect(media.uploadedAtLabel, '19 Dec 2024, 3:45 PM');
+  });
+
+  test('withContributorProfile fills missing student id and department', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19, 15, 45),
+    });
+    final filled = media.withContributorProfile({
+      'displayName': 'Nayeem Ahmad',
+      'studentId': '9512345',
+      'department': 'CSE',
+    });
+    expect(filled.uploadedByStudentId, '9512345');
+    expect(filled.uploadedByDepartment, 'CSE');
+    expect(filled.uploadedByName, 'Nayeem');
+  });
+
+  test('withContributorProfile uses graduationSubject when department is empty',
+      () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19),
+    });
+    final filled = media.withContributorProfile({
+      'studentId': '9512345',
+      'graduationSubject': 'EEE',
+    });
+    expect(filled.uploadedByDepartment, 'EEE');
+  });
 }

@@ -374,10 +374,9 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
               ],
             ),
 
-          // Like indicator
           if (media.likes > 0)
             Positioned(
-              bottom: 4,
+              top: 4,
               right: 4,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -402,6 +401,52 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
                 ),
               ),
             ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              key: Key('album-media-meta-${media.id}'),
+              padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.8),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (media.contributorLabel.isNotEmpty)
+                    Text(
+                      media.contributorLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (media.uploadedAtLabel.isNotEmpty)
+                    Text(
+                      media.uploadedAtLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -101,8 +101,15 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
 
       final userDoc = await FirebaseService.getUserProfile(currentUser.uid);
       final userData = userDoc.data() as Map<String, dynamic>?;
-      final userName =
-          userData?['displayName'] ?? currentUser.email ?? 'Unknown';
+      String readProfile(String key) =>
+          (userData?[key] as String?)?.trim() ?? '';
+      final userName = readProfile('displayName').isNotEmpty
+          ? readProfile('displayName')
+          : (currentUser.email ?? 'Unknown');
+      final studentId = readProfile('studentId');
+      final department = readProfile('department').isNotEmpty
+          ? readProfile('department')
+          : readProfile('graduationSubject');
       final overallComment = _overallController.text.trim();
 
       int uploaded = 0;
@@ -140,6 +147,8 @@ class _MediaUploadDialogState extends State<MediaUploadDialog> {
             overallComment: overallComment,
             uploadedByUid: currentUser.uid,
             uploadedByName: userName,
+            uploadedByStudentId: studentId,
+            uploadedByDepartment: department,
             uploadedAt: DateTime.now(),
           );
 

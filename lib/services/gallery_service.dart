@@ -122,7 +122,42 @@ class GalleryService {
         .collection('media')
         .orderBy('uploadedAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => GalleryMedia.fromFirestore(doc)).toList());
+        .asyncMap((snapshot) async {
+      final media = snapshot.docs
+          .map((doc) => GalleryMedia.fromFirestore(doc))
+          .toList();
+      return enrichMediaContributors(media);
+    });
+  }
+
+  static Future<List<GalleryMedia>> enrichMediaContributors(
+    List<GalleryMedia> media,
+  ) async {
+    final uids = media
+        .where((item) =>
+            item.uploadedByStudentId.trim().isEmpty ||
+            item.uploadedByDepartment.trim().isEmpty)
+        .map((item) => item.uploadedByUid)
+        .where((uid) => uid.isNotEmpty)
+        .toSet();
+    if (uids.isEmpty) return media;
+
+    final profiles = <String, Map<String, dynamic>>{};
+    for (final uid in uids) {
+      try {
+        final doc = await FirebaseService.getUserProfile(uid);
+        final data = doc.data();
+        if (data is Map<String, dynamic>) {
+          profiles[uid] = data;
+        }
+      } catch (e) {
+        print('Error loading contributor $uid: $e');
+      }
+    }
+    if (profiles.isEmpty) return media;
+    return media
+        .map((item) => item.withContributorProfile(profiles[item.uploadedByUid]))
+        .toList();
   }
 
   // Add media to a gallery
