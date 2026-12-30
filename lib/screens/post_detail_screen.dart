@@ -10,6 +10,9 @@ import '../utils/app_paths.dart';
 import '../utils/post_links.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/post_background_canvas.dart';
+import '../widgets/post_image_collage.dart';
+import '../widgets/post_image_lightbox.dart';
 import '../widgets/post_markdown.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
@@ -323,19 +326,27 @@ class _PostDetailBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (post.text.isNotEmpty)
+                if (post.showsTextBackground)
+                  PostBackgroundCanvas(
+                    background: post.textBackground!,
+                    text: post.text,
+                    maxLines: null,
+                  )
+                else if (post.text.isNotEmpty)
                   PostMarkdown(
                     data: post.text,
                     style: const TextStyle(fontSize: 15),
                   ),
-                if (post.imageUrl != null) ...[
+                if (post.displayImageUrls.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      post.imageUrl!,
-                      width: double.infinity,
-                      fit: BoxFit.contain,
+                  PostImageCollage(
+                    images: post.collageImages,
+                    layout: post.imageLayout,
+                    aspectRatio: 4 / 3,
+                    onCellTap: (index) => PostImageLightbox.open(
+                      context,
+                      urls: post.displayImageUrls,
+                      initialIndex: index,
                     ),
                   ),
                 ],

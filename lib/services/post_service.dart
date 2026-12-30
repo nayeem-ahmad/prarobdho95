@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/post.dart';
 import '../models/poll.dart';
+import '../models/post_image_layout.dart';
+import '../models/post_text_background.dart';
 import '../models/comment.dart';
 import '../models/feed_activity.dart';
 import '../services/firebase_service.dart';
@@ -26,6 +28,9 @@ class PostService {
   static Future<String> createPost({
     required String text,
     String? imageUrl,
+    List<String>? imageUrls,
+    PostImageLayout imageLayout = PostImageLayout.auto,
+    PostTextBackground? textBackground,
     required String authorUid,
     required String authorName,
     String? authorPhotoUrl,
@@ -35,13 +40,18 @@ class PostService {
   }) async {
     try {
       final postTime = createdAt ?? DateTime.now();
+      final urls = imageUrls ??
+          (imageUrl != null && imageUrl.isNotEmpty ? [imageUrl] : <String>[]);
       final post = Post(
         id: '',
         authorUid: authorUid,
         authorName: authorName,
         authorPhotoUrl: authorPhotoUrl,
         text: text,
-        imageUrl: imageUrl,
+        imageUrl: urls.isEmpty ? null : urls.first,
+        imageUrls: urls,
+        imageLayout: imageLayout,
+        textBackground: textBackground,
         createdAt: postTime,
         likedBy: [],
         commentsCount: 0,
@@ -326,6 +336,10 @@ class PostService {
     List<TaggedMember>? taggedMembers,
     DateTime? createdAt,
     Poll? poll,
+    List<String>? imageUrls,
+    PostImageLayout? imageLayout,
+    PostTextBackground? textBackground,
+    bool clearTextBackground = false,
   }) async {
     try {
       final updateData = <String, dynamic>{
@@ -337,6 +351,20 @@ class PostService {
       }
       if (poll != null) {
         updateData['poll'] = poll.toMap();
+      }
+      if (imageUrls != null) {
+        updateData['imageUrls'] = imageUrls;
+        updateData['imageUrl'] = imageUrls.isEmpty ? null : imageUrls.first;
+      }
+      if (imageLayout != null) {
+        updateData['imageLayout'] = imageLayout == PostImageLayout.auto
+            ? FieldValue.delete()
+            : imageLayout.name;
+      }
+      if (clearTextBackground) {
+        updateData['textBackground'] = FieldValue.delete();
+      } else if (textBackground != null) {
+        updateData['textBackground'] = textBackground.toMap();
       }
 
       await _postsCollection.doc(postId).update(updateData);

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/app_navigator.dart';
 import 'package:prarobdho95/models/poll.dart';
 import 'package:prarobdho95/models/post.dart';
+import 'package:prarobdho95/models/post_image_layout.dart';
+import 'package:prarobdho95/models/post_text_background.dart';
 import 'package:prarobdho95/screens/updates_screen.dart';
 import 'package:prarobdho95/theme/app_theme.dart';
 
@@ -112,5 +114,52 @@ void main() {
     await tester.pump();
 
     expect(opened, '/posts/p1');
+  });
+
+  testWidgets('desktop card with three imageUrls shows a collage', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _cardHost(
+        Post(
+          id: 'p1',
+          authorUid: 'author',
+          authorName: 'Nayeem Ahmad',
+          text: 'Picnic photos',
+          imageUrls: const [
+            'https://example.com/a.jpg',
+            'https://example.com/b.jpg',
+            'https://example.com/c.jpg',
+          ],
+          imageLayout: PostImageLayout.heroLeft,
+          createdAt: DateTime.now(),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('post-collage')), findsOneWidget);
+    expect(find.byKey(const Key('post-bg-canvas')), findsNothing);
+  });
+
+  testWidgets('desktop card with textBackground shows a canvas', (tester) async {
+    await tester.pumpWidget(
+      _cardHost(
+        Post(
+          id: 'p1',
+          authorUid: 'author',
+          authorName: 'Nayeem Ahmad',
+          text: 'Happy reunion!',
+          textBackground: const PostTextBackground(
+            kind: PostTextBackgroundKind.color,
+            id: 'terracotta',
+          ),
+          createdAt: DateTime.now(),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('post-bg-canvas')), findsOneWidget);
+    expect(find.byKey(const Key('post-collage')), findsNothing);
+    expect(find.text('Happy reunion!'), findsOneWidget);
   });
 }

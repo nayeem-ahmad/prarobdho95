@@ -43,4 +43,11 @@ void main() {
       'home/1_reunion',
     );
   });
+
+  test('post public ids include uid timestamp and index', () {
+    expect(
+      CloudinaryService.postPublicId('u1', timestamp: 9, index: 2),
+      'posts/u1_9_2',
+    );
+  });
 }

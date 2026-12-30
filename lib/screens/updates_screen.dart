@@ -13,6 +13,9 @@ import '../utils/home_feed_layout.dart';
 import '../utils/feedback_markdown.dart';
 import '../utils/post_links.dart';
 import '../widgets/activity_card.dart';
+import '../widgets/post_background_canvas.dart';
+import '../widgets/post_image_collage.dart';
+import '../widgets/post_image_lightbox.dart';
 import '../widgets/post_markdown.dart';
 import '../widgets/post_poll_card.dart';
 import 'comments_screen.dart';
@@ -642,56 +645,66 @@ class _PostCardState extends State<_PostCard> {
                 ),
               ),
 
-              // Post text with expandable option
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final preview = FeedbackMarkdown.plainText(widget.post.text);
-                    final textSpan = TextSpan(
-                      text: preview,
-                      style: const TextStyle(fontSize: 15),
-                    );
-                    final textPainter = TextPainter(
-                      text: textSpan,
-                      maxLines: 3,
-                      textDirection: TextDirection.ltr,
-                    )..layout(maxWidth: constraints.maxWidth);
+              if (widget.post.showsTextBackground)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: PostBackgroundCanvas(
+                    background: widget.post.textBackground!,
+                    text: widget.post.text,
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final preview =
+                          FeedbackMarkdown.plainText(widget.post.text);
+                      final textSpan = TextSpan(
+                        text: preview,
+                        style: const TextStyle(fontSize: 15),
+                      );
+                      final textPainter = TextPainter(
+                        text: textSpan,
+                        maxLines: 3,
+                        textDirection: TextDirection.ltr,
+                      )..layout(maxWidth: constraints.maxWidth);
 
-                    final isTextLong = textPainter.didExceedMaxLines;
+                      final isTextLong = textPainter.didExceedMaxLines;
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PostMarkdown(
-                          data: widget.post.text,
-                          style: const TextStyle(fontSize: 15),
-                          maxLines: _isTextExpanded ? null : 3,
-                        ),
-                        if (isTextLong)
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _isTextExpanded = !_isTextExpanded;
-                              });
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                _isTextExpanded ? 'See less' : 'See more',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.w500,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PostMarkdown(
+                            data: widget.post.text,
+                            style: const TextStyle(fontSize: 15),
+                            maxLines: _isTextExpanded ? null : 3,
+                          ),
+                          if (isTextLong)
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _isTextExpanded = !_isTextExpanded;
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  _isTextExpanded ? 'See less' : 'See more',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
 
               // Tagged members
               if (widget.post.taggedMembers.isNotEmpty) ...[
@@ -737,60 +750,18 @@ class _PostCardState extends State<_PostCard> {
                 ),
               ],
 
-              // Post image (if exists) - full-width with 3:2 aspect ratio
-              if (widget.post.imageUrl != null) ...[
+              if (widget.post.displayImageUrls.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () => _showFullImage(context, widget.post.imageUrl!),
-                  child: AspectRatio(
-                    aspectRatio: 1.5, // 3:2 ratio
-                    child: Image.network(
-                      widget.post.imageUrl!,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      // Show placeholder immediately while image loads
-                      frameBuilder:
-                          (context, child, frame, wasSynchronouslyLoaded) {
-                            if (wasSynchronouslyLoaded) return child;
-                            return AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              child: frame != null
-                                  ? child
-                                  : Container(
-                                      color: Colors.grey[200],
-                                      child: Center(
-                                        child: Icon(
-                                          Icons.image,
-                                          size: 48,
-                                          color: Colors.grey[400],
-                                        ),
-                                      ),
-                                    ),
-                            );
-                          },
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          color: Colors.grey[200],
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: Colors.grey[300],
-                          child: const Center(
-                            child: Icon(Icons.broken_image, size: 64),
-                          ),
-                        );
-                      },
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: PostImageCollage(
+                    images: widget.post.collageImages,
+                    layout: widget.post.imageLayout,
+                    aspectRatio: 1.5,
+                    onCellTap: (index) => PostImageLightbox.open(
+                      context,
+                      urls: widget.post.displayImageUrls,
+                      initialIndex: index,
                     ),
                   ),
                 ),
@@ -892,14 +863,6 @@ class _PostCardState extends State<_PostCard> {
     );
   }
 
-  void _showFullImage(BuildContext context, String imageUrl) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => _FullScreenImageView(imageUrl: imageUrl),
-      ),
-    );
-  }
-
 }
 
 class _DesktopMasonry extends StatelessWidget {
@@ -971,7 +934,7 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
   Widget build(BuildContext context) {
     final isLiked = widget.post.isLikedBy(widget.currentUserUid);
     final isOwnPost = widget.post.authorUid == widget.currentUserUid;
-    final hasImage = widget.post.imageUrl != null;
+    final urls = widget.post.displayImageUrls;
     final hasPoll = widget.post.poll != null;
 
     return Card(
@@ -980,30 +943,23 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: () => AppNavigator.go(AppPaths.post(widget.post.id)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (hasImage)
-              AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Image.network(
-                  widget.post.imageUrl!,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey[200],
-                      child: const Center(
-                        child: Icon(Icons.broken_image, size: 48),
-                      ),
-                    );
-                  },
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (urls.isNotEmpty)
+            PostImageCollage(
+              images: widget.post.collageImages,
+              layout: widget.post.imageLayout,
+              onCellTap: (index) => PostImageLightbox.open(
+                context,
+                urls: urls,
+                initialIndex: index,
               ),
-            Padding(
+            ),
+          InkWell(
+            onTap: () => AppNavigator.go(AppPaths.post(widget.post.id)),
+            child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1058,7 +1014,14 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
                       ),
                     ],
                   ),
-                  if (widget.post.text.isNotEmpty) ...[
+                  if (widget.post.showsTextBackground) ...[
+                    const SizedBox(height: 8),
+                    PostBackgroundCanvas(
+                      background: widget.post.textBackground!,
+                      text: widget.post.text,
+                      maxLines: 8,
+                    ),
+                  ] else if (widget.post.text.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     PostMarkdown(
                       data: widget.post.text,
@@ -1154,48 +1117,8 @@ class _DesktopPostCardState extends State<DesktopPostCard> {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FullScreenImageView extends StatelessWidget {
-  final String imageUrl;
-
-  const _FullScreenImageView({required this.imageUrl});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
-      ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 4.0,
-          child: Image.network(
-            imageUrl,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                color: Colors.grey[900],
-                child: const Center(
-                  child: Icon(
-                    Icons.broken_image,
-                    size: 64,
-                    color: Colors.white,
-                  ),
-                ),
-              );
-            },
           ),
-        ),
+        ],
       ),
     );
   }

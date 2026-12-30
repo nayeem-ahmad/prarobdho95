@@ -39,6 +39,11 @@ class CloudinaryService {
     return 'home/${stamp}_${fileNameBase(fileName)}';
   }
 
+  static String postPublicId(String uid, {int? timestamp, int index = 0}) {
+    final stamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+    return 'posts/${uid}_${stamp}_$index';
+  }
+
   static String parseSecureUrl(String body) {
     final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {

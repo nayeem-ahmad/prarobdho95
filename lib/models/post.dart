@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'feed_activity.dart';
 import 'poll.dart';
+import 'post_image_layout.dart';
+import 'post_text_background.dart';
 
 /// Tagged member in a post
 class TaggedMember {
@@ -39,6 +41,9 @@ class Post {
   final String? authorPhotoUrl;
   final String text;
   final String? imageUrl;
+  final List<String> imageUrls;
+  final PostImageLayout imageLayout;
+  final PostTextBackground? textBackground;
   final DateTime createdAt;
   final List<String> likedBy; // UIDs of users who liked
   final int commentsCount;
@@ -56,6 +61,9 @@ class Post {
     this.authorPhotoUrl,
     required this.text,
     this.imageUrl,
+    this.imageUrls = const [],
+    this.imageLayout = PostImageLayout.auto,
+    this.textBackground,
     required this.createdAt,
     this.likedBy = const [],
     this.commentsCount = 0,
@@ -66,6 +74,25 @@ class Post {
     this.linkedMemberUid,
     this.hidden = false,
   });
+
+  List<String> get displayImageUrls {
+    if (imageUrls.isNotEmpty) return imageUrls;
+    final url = imageUrl?.trim() ?? '';
+    if (url.isEmpty) return const [];
+    return [url];
+  }
+
+  bool get showsTextBackground =>
+      textBackground != null &&
+      PostTextBackground.canApply(
+        text: text,
+        imageCount: displayImageUrls.length,
+        hasPoll: poll != null,
+      );
+
+  List<PostDraftImage> get collageImages => [
+        for (final url in displayImageUrls) PostDraftImage(url: url),
+      ];
 
   bool get isActivity => postType == FeedActivity.postType;
 
@@ -84,15 +111,30 @@ class Post {
 
   /// Create Post from Firestore document
   factory Post.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    return Post.fromMap(doc.id, doc.data() as Map<String, dynamic>);
+  }
+
+  factory Post.fromMap(String id, Map<String, dynamic> data) {
+    final imageUrl = (data['imageUrl'] as String?)?.trim();
+    final parsedUrls = <String>[];
+    final rawUrls = data['imageUrls'];
+    if (rawUrls is List) {
+      for (final item in rawUrls) {
+        final url = item.toString().trim();
+        if (url.isNotEmpty) parsedUrls.add(url);
+      }
+    }
     return Post(
-      id: doc.id,
+      id: id,
       authorUid: data['authorUid'] ?? '',
       authorName: data['authorName'] ?? 'Unknown',
       authorPhotoUrl: data['authorPhotoUrl'],
       text: data['text'] ?? '',
-      imageUrl: data['imageUrl'],
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      imageUrl: imageUrl == null || imageUrl.isEmpty ? null : imageUrl,
+      imageUrls: parsedUrls,
+      imageLayout: PostImageLayouts.parse(data['imageLayout'] as String?),
+      textBackground: PostTextBackground.fromMap(data['textBackground']),
+      createdAt: _readCreatedAt(data['createdAt']),
       likedBy: List<String>.from(data['likedBy'] ?? []),
       commentsCount: data['commentsCount'] ?? 0,
       taggedMembers: (data['taggedMembers'] as List<dynamic>?)
@@ -111,18 +153,28 @@ class Post {
     );
   }
 
+  static DateTime _readCreatedAt(dynamic raw) {
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
   /// Convert Post to Firestore map
   Map<String, dynamic> toFirestore() {
+    final urls = displayImageUrls;
     return {
       'authorUid': authorUid,
       'authorName': authorName,
       'authorPhotoUrl': authorPhotoUrl,
       'text': text,
-      'imageUrl': imageUrl,
+      'imageUrl': urls.isEmpty ? null : urls.first,
       'createdAt': Timestamp.fromDate(createdAt),
       'likedBy': likedBy,
       'commentsCount': commentsCount,
       'taggedMembers': taggedMembers.map((m) => m.toMap()).toList(),
+      if (urls.isNotEmpty) 'imageUrls': urls,
+      if (imageLayout != PostImageLayout.auto) 'imageLayout': imageLayout.name,
+      if (textBackground != null) 'textBackground': textBackground!.toMap(),
       if (poll != null) 'poll': poll!.toMap(),
       if (postType != null) 'postType': postType,
       if (activityType != null) 'activityType': activityType,
@@ -174,6 +226,9 @@ class Post {
     String? authorPhotoUrl,
     String? text,
     String? imageUrl,
+    List<String>? imageUrls,
+    PostImageLayout? imageLayout,
+    PostTextBackground? textBackground,
     DateTime? createdAt,
     List<String>? likedBy,
     int? commentsCount,
@@ -191,6 +246,9 @@ class Post {
       authorPhotoUrl: authorPhotoUrl ?? this.authorPhotoUrl,
       text: text ?? this.text,
       imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
+      imageLayout: imageLayout ?? this.imageLayout,
+      textBackground: textBackground ?? this.textBackground,
       createdAt: createdAt ?? this.createdAt,
       likedBy: likedBy ?? this.likedBy,
       commentsCount: commentsCount ?? this.commentsCount,

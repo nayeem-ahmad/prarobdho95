@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prarobdho95/models/post.dart';
+import 'package:prarobdho95/models/post_image_layout.dart';
+import 'package:prarobdho95/models/post_text_background.dart';
 import 'package:prarobdho95/services/post_service.dart';
 
 Post postAt(DateTime createdAt) => Post(
@@ -133,5 +135,81 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('displayImageUrls prefers imageUrls then falls back to imageUrl', () {
+    final multi = Post(
+      id: 'p1',
+      authorUid: 'u1',
+      authorName: 'A',
+      text: 'Hello',
+      imageUrl: 'https://old.example/one.jpg',
+      imageUrls: const [
+        'https://new.example/a.jpg',
+        'https://new.example/b.jpg',
+      ],
+      createdAt: DateTime(2026, 12, 30),
+    );
+    expect(multi.displayImageUrls, [
+      'https://new.example/a.jpg',
+      'https://new.example/b.jpg',
+    ]);
+    expect(
+      postAt(DateTime(2026, 12, 30)).copyWith(imageUrl: 'https://only.jpg')
+          .displayImageUrls,
+      ['https://only.jpg'],
+    );
+    expect(postAt(DateTime(2026, 12, 30)).displayImageUrls, isEmpty);
+  });
+
+  test('toFirestore writes imageUrl as the first of imageUrls', () {
+    final post = Post(
+      id: 'p1',
+      authorUid: 'u1',
+      authorName: 'A',
+      text: 'Hello',
+      imageUrls: const [
+        'https://cdn.example/a.jpg',
+        'https://cdn.example/b.jpg',
+      ],
+      imageLayout: PostImageLayout.heroLeft,
+      textBackground: const PostTextBackground(
+        kind: PostTextBackgroundKind.color,
+        id: 'terracotta',
+      ),
+      createdAt: DateTime(2026, 12, 30),
+    );
+    final map = post.toFirestore();
+    expect(map['imageUrl'], 'https://cdn.example/a.jpg');
+    expect(map['imageUrls'], [
+      'https://cdn.example/a.jpg',
+      'https://cdn.example/b.jpg',
+    ]);
+    expect(map['imageLayout'], 'heroLeft');
+    expect(map['textBackground'], {'kind': 'color', 'id': 'terracotta'});
+  });
+
+  test('fromMap reads imageUrls, layout, and textBackground', () {
+    final post = Post.fromMap('p1', {
+      'authorUid': 'u1',
+      'authorName': 'A',
+      'text': 'Hi',
+      'imageUrl': 'https://cdn.example/a.jpg',
+      'imageUrls': [
+        'https://cdn.example/a.jpg',
+        'https://cdn.example/b.jpg',
+      ],
+      'imageLayout': 'split',
+      'textBackground': {'kind': 'template', 'id': 'sunrise'},
+      'createdAt': DateTime(2026, 12, 30),
+      'likedBy': <String>[],
+      'commentsCount': 0,
+    });
+    expect(post.imageUrls, [
+      'https://cdn.example/a.jpg',
+      'https://cdn.example/b.jpg',
+    ]);
+    expect(post.imageLayout, PostImageLayout.split);
+    expect(post.textBackground?.id, 'sunrise');
   });
 }
