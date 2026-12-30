@@ -14,6 +14,8 @@ class MediaViewerScreen extends StatefulWidget {
   final int initialIndex;
   final ValueChanged<String>? onPageChanged;
   final String? currentUserUid;
+  final bool isAdmin;
+  final Future<void> Function(GalleryMedia media)? onDelete;
 
   const MediaViewerScreen({
     super.key,
@@ -21,6 +23,8 @@ class MediaViewerScreen extends StatefulWidget {
     this.initialIndex = 0,
     this.onPageChanged,
     this.currentUserUid,
+    this.isAdmin = false,
+    this.onDelete,
   });
 
   @override
@@ -33,21 +37,38 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
 
   late PageController _pageController;
   final ScrollController _stripController = ScrollController();
+  final TransformationController _transform = TransformationController();
+  late List<GalleryMedia> _items;
   late int _currentIndex;
   bool _showInfo = true;
+  double _scale = 1.0;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
+    _items = List.of(widget.mediaList);
+    _currentIndex = widget.initialIndex.clamp(0, _items.isEmpty ? 0 : _items.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollStripTo(_currentIndex));
+  }
+
+  @override
+  void didUpdateWidget(MediaViewerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mediaList != widget.mediaList) {
+      _items = List.of(widget.mediaList);
+      if (_items.isEmpty) return;
+      if (_currentIndex >= _items.length) {
+        _currentIndex = _items.length - 1;
+      }
+    }
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     _stripController.dispose();
+    _transform.dispose();
     super.dispose();
   }
 
@@ -60,7 +81,38 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
     }
   }
 
-  bool get _hasMany => widget.mediaList.length > 1;
+  bool get _hasMany => _items.length > 1;
+
+  bool get _zoomed => _scale > 1.01;
+
+  String get _scaleLabel {
+    if (_scale >= 3.5) return '4×';
+    if (_scale >= 1.5) return '2×';
+    return '1×';
+  }
+
+  GalleryMedia get _current => _items[_currentIndex];
+
+  bool get _canDeleteCurrent {
+    final uid = _viewerUid ?? '';
+    if (_items.isEmpty) return false;
+    return _current.canDelete(uid: uid, isAdmin: widget.isAdmin);
+  }
+
+  void _setScale(double next) {
+    final clamped = next.clamp(1.0, 4.0);
+    setState(() {
+      _scale = clamped;
+      _transform.value = Matrix4.identity()
+        ..scaleByDouble(clamped, clamped, clamped, 1);
+    });
+  }
+
+  void _zoomIn() => _setScale(_scale < 2 ? 2 : 4);
+
+  void _zoomOut() => _setScale(_scale > 2 ? 2 : 1);
+
+  void _resetZoom() => _setScale(1);
 
   Future<void> _toggleLike(GalleryMedia media) async {
     final uid = _viewerUid;
@@ -74,12 +126,63 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
   }
 
   void _goTo(int index) {
-    if (index < 0 || index >= widget.mediaList.length) return;
+    if (index < 0 || index >= _items.length) return;
     _pageController.animateToPage(
       index,
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeInOut,
     );
+  }
+
+  Future<void> _confirmDelete(GalleryMedia media) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this item?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      if (widget.onDelete != null) {
+        await widget.onDelete!(media);
+      } else {
+        final ok = await GalleryService.deleteMedia(media.galleryId, media.id);
+        if (!ok) throw Exception('Delete failed');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _items.removeWhere((item) => item.id == media.id);
+      if (_currentIndex >= _items.length) {
+        _currentIndex = _items.isEmpty ? 0 : _items.length - 1;
+      }
+    });
+    if (_items.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(_currentIndex);
+    }
+    _resetZoom();
+    widget.onPageChanged?.call(_items[_currentIndex].id);
   }
 
   void _scrollStripTo(int index) {
@@ -95,6 +198,12 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_items.isEmpty) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: SizedBox.shrink(),
+      );
+    }
     final padding = MediaQuery.of(context).padding;
     final stripHeight = _hasMany ? _stripThumb + 16 + padding.bottom : padding.bottom;
 
@@ -113,18 +222,23 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
             children: [
               PageView.builder(
                 controller: _pageController,
-                itemCount: widget.mediaList.length,
+                itemCount: _items.length,
+                physics: _zoomed
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 onPageChanged: (index) {
                   setState(() {
                     _currentIndex = index;
+                    _scale = 1.0;
+                    _transform.value = Matrix4.identity();
                   });
                   _scrollStripTo(index);
-                  if (index >= 0 && index < widget.mediaList.length) {
-                    widget.onPageChanged?.call(widget.mediaList[index].id);
+                  if (index >= 0 && index < _items.length) {
+                    widget.onPageChanged?.call(_items[index].id);
                   }
                 },
                 itemBuilder: (context, index) {
-                  final media = widget.mediaList[index];
+                  final media = _items[index];
                   return GestureDetector(
                     onTap: () {
                       setState(() {
@@ -165,16 +279,23 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${_currentIndex + 1} / ${widget.mediaList.length}',
+                        '${_currentIndex + 1} / ${_items.length}',
                         style: const TextStyle(color: Colors.white, fontSize: 16),
                       ),
                       const Spacer(),
+                      if (_canDeleteCurrent)
+                        IconButton(
+                          key: const Key('photo-delete'),
+                          tooltip: 'Delete',
+                          icon: const Icon(Icons.delete_outline, color: Colors.white),
+                          onPressed: () => _confirmDelete(_current),
+                        ),
                       IconButton(
                         key: const Key('photo-share'),
                         tooltip: 'Share',
                         icon: const Icon(Icons.share, color: Colors.white),
                         onPressed: () {
-                          final media = widget.mediaList[_currentIndex];
+                          final media = _items[_currentIndex];
                           AppLinks.copyOrShare(
                             context,
                             AppPaths.albumMedia(media.galleryId, media.id),
@@ -208,7 +329,7 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                     child: _navButton(
                       key: const Key('album-next'),
                       icon: Icons.chevron_right,
-                      onPressed: _currentIndex == widget.mediaList.length - 1
+                      onPressed: _currentIndex == _items.length - 1
                           ? null
                           : () => _goTo(_currentIndex + 1),
                     ),
@@ -236,11 +357,17 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                           ],
                         ),
                       ),
-                      child: _buildInfoPanel(widget.mediaList[_currentIndex]),
+                      child: _buildInfoPanel(_items[_currentIndex]),
                     ),
                   ),
                 ),
               ),
+              if (_items.isNotEmpty && _current.type == MediaType.image)
+                Positioned(
+                  right: 12,
+                  top: padding.top + 56,
+                  child: _buildZoomControls(),
+                ),
               if (_hasMany)
                 Positioned(
                   left: 0,
@@ -250,6 +377,48 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZoomControls() {
+    return Material(
+      color: Colors.black.withOpacity(0.45),
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: const Key('album-zoom-in'),
+              tooltip: 'Zoom in',
+              icon: const Icon(Icons.add, color: Colors.white),
+              onPressed: _scale >= 4 ? null : _zoomIn,
+            ),
+            GestureDetector(
+              key: const Key('album-zoom-reset'),
+              onTap: _zoomed ? _resetZoom : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  _scaleLabel,
+                  key: const Key('album-zoom-label'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('album-zoom-out'),
+              tooltip: 'Zoom out',
+              icon: const Icon(Icons.remove, color: Colors.white),
+              onPressed: _scale <= 1 ? null : _zoomOut,
+            ),
+          ],
         ),
       ),
     );
@@ -282,10 +451,10 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
         controller: _stripController,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: widget.mediaList.length,
+        itemCount: _items.length,
         separatorBuilder: (_, __) => const SizedBox(width: _stripGap),
         itemBuilder: (context, index) {
-          final media = widget.mediaList[index];
+          final media = _items[index];
           final selected = index == _currentIndex;
           return GestureDetector(
             key: Key('album-filmstrip-${media.id}'),
@@ -339,8 +508,21 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
   Widget _buildMediaWidget(GalleryMedia media) {
     if (media.type == MediaType.image) {
       return InteractiveViewer(
-        minScale: 0.5,
+        transformationController: _transform,
+        minScale: 1.0,
         maxScale: 4.0,
+        panEnabled: _zoomed,
+        onInteractionUpdate: (details) {
+          final next = _transform.value.getMaxScaleOnAxis();
+          if ((next - _scale).abs() > 0.05) {
+            setState(() => _scale = next);
+          }
+        },
+        onInteractionEnd: (_) {
+          final next = _transform.value.getMaxScaleOnAxis();
+          final snapped = next < 1.5 ? 1.0 : next < 3.0 ? 2.0 : 4.0;
+          _setScale(snapped);
+        },
         child: Image.network(
           media.url,
           fit: BoxFit.contain,
@@ -514,6 +696,7 @@ class _AlbumMediaByIdScreenState extends State<AlbumMediaByIdScreen> {
   List<GalleryMedia> _media = const [];
   bool _loading = true;
   bool _missingReported = false;
+  bool _isAdmin = false;
 
   @override
   void initState() {
@@ -535,6 +718,7 @@ class _AlbumMediaByIdScreenState extends State<AlbumMediaByIdScreen> {
     final gallery = await GalleryService.getGallery(widget.albumId);
     final isAdmin = await RoleService.isAdmin();
     if (!mounted) return;
+    _isAdmin = isAdmin;
     if (gallery == null || (!gallery.isPublished && !isAdmin)) {
       setState(() => _loading = false);
       _reportMissing(AppPaths.albums);
@@ -583,6 +767,11 @@ class _AlbumMediaByIdScreenState extends State<AlbumMediaByIdScreen> {
       key: ValueKey('album-media-${widget.albumId}'),
       mediaList: _media,
       initialIndex: index,
+      isAdmin: _isAdmin,
+      onDelete: (media) async {
+        final ok = await GalleryService.deleteMedia(media.galleryId, media.id);
+        if (!ok) throw Exception('Delete failed');
+      },
       onPageChanged: (mediaId) => AppNavigator.replace(
         AppPaths.albumMedia(widget.albumId, mediaId),
       ),

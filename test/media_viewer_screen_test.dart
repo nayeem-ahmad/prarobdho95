@@ -25,7 +25,14 @@ GalleryMedia _item({
   );
 }
 
-Widget _host({int initialIndex = 0, List<GalleryMedia>? media}) {
+Widget _host({
+  int initialIndex = 0,
+  List<GalleryMedia>? media,
+  String currentUserUid = 'viewer',
+  bool isAdmin = false,
+  Future<void> Function(GalleryMedia media)? onDelete,
+  ValueChanged<String>? onPageChanged,
+}) {
   return MaterialApp(
     theme: AppTheme.lightTheme,
     home: MediaViewerScreen(
@@ -42,7 +49,10 @@ Widget _host({int initialIndex = 0, List<GalleryMedia>? media}) {
             _item(id: 'm3', name: 'Karim'),
           ],
       initialIndex: initialIndex,
-      currentUserUid: 'viewer',
+      currentUserUid: currentUserUid,
+      isAdmin: isAdmin,
+      onDelete: onDelete,
+      onPageChanged: onPageChanged,
     ),
   );
 }
@@ -87,5 +97,128 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(find.text('2 / 3'), findsOneWidget);
+  });
+
+  testWidgets('owner sees delete on their item', (tester) async {
+    await tester.pumpWidget(_host(currentUserUid: 'u-m1'));
+
+    expect(find.byKey(const Key('photo-delete')), findsOneWidget);
+  });
+
+  testWidgets('other viewer does not see delete', (tester) async {
+    await tester.pumpWidget(_host(currentUserUid: 'viewer'));
+
+    expect(find.byKey(const Key('photo-delete')), findsNothing);
+  });
+
+  testWidgets('admin sees delete on another member item', (tester) async {
+    await tester.pumpWidget(_host(currentUserUid: 'admin1', isAdmin: true));
+
+    expect(find.byKey(const Key('photo-delete')), findsOneWidget);
+  });
+
+  testWidgets('delete confirm calls onDelete', (tester) async {
+    GalleryMedia? deleted;
+    await tester.pumpWidget(
+      _host(
+        currentUserUid: 'u-m1',
+        onDelete: (media) async => deleted = media,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('photo-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this item?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(deleted?.id, 'm1');
+  });
+
+  testWidgets('delete reports the remaining item', (tester) async {
+    String? remaining;
+    await tester.pumpWidget(
+      _host(
+        currentUserUid: 'u-m1',
+        onDelete: (_) async {},
+        onPageChanged: (id) => remaining = id,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('photo-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(remaining, 'm2');
+    expect(find.text('1 / 2'), findsOneWidget);
+  });
+
+  testWidgets('zoom in changes the scale label', (tester) async {
+    await tester.pumpWidget(_host());
+
+    expect(find.byKey(const Key('album-zoom-label')), findsOneWidget);
+    expect(find.text('1×'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('album-zoom-in')));
+    await tester.pump();
+
+    expect(find.text('2×'), findsOneWidget);
+    expect(find.byKey(const Key('album-filmstrip')), findsOneWidget);
+
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+    expect(pageView.physics, isA<NeverScrollableScrollPhysics>());
+  });
+
+  testWidgets('deleting the last item closes the viewer', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => MediaViewerScreen(
+                    mediaList: [_item(id: 'm1')],
+                    currentUserUid: 'u-m1',
+                    onDelete: (_) async {},
+                  ),
+                ),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('photo-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MediaViewerScreen), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('failed delete keeps the item', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        currentUserUid: 'u-m1',
+        onDelete: (_) async => throw Exception('denied'),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('photo-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('Could not delete.'), findsOneWidget);
   });
 }

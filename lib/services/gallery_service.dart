@@ -169,8 +169,7 @@ class GalleryService {
           .collection('media')
           .add(media.toFirestore());
 
-      // Update gallery media count and contributors
-      await _updateGalleryStats(media.galleryId, media.uploadedByUid);
+      await _recalculateGalleryStats(media.galleryId);
 
       return docRef.id;
     } catch (e) {
@@ -179,54 +178,46 @@ class GalleryService {
     }
   }
 
-  // Update media count and contributors count for a gallery
-  static Future<void> _updateGalleryStats(String galleryId, String contributorUid) async {
+  static Future<void> _recalculateGalleryStats(String galleryId) async {
     try {
-      final galleryRef = _firestore.collection(_galleriesCollection).doc(galleryId);
-      final galleryDoc = await galleryRef.get();
-      
-      if (galleryDoc.exists) {
-        final data = galleryDoc.data() as Map<String, dynamic>;
-        final mediaCount = (data['mediaCount'] ?? 0) + 1;
-        
-        // Get unique contributors
-        final mediaSnapshot = await galleryRef.collection('media').get();
-        final contributors = <String>{};
-        for (var doc in mediaSnapshot.docs) {
-          final mediaData = doc.data();
-          contributors.add(mediaData['uploadedByUid'] as String);
-        }
-        
-        await galleryRef.update({
-          'mediaCount': mediaCount,
-          'contributorsCount': contributors.length,
-        });
+      final galleryRef =
+          _firestore.collection(_galleriesCollection).doc(galleryId);
+      final mediaSnapshot = await galleryRef.collection('media').get();
+      final contributors = <String>{};
+      for (final doc in mediaSnapshot.docs) {
+        final uid = doc.data()['uploadedByUid'] as String?;
+        if (uid != null && uid.isNotEmpty) contributors.add(uid);
       }
+      await galleryRef.update({
+        'mediaCount': mediaSnapshot.size,
+        'contributorsCount': contributors.length,
+      });
     } catch (e) {
       print('Error updating gallery stats: $e');
     }
   }
 
-  // Delete media
-  static Future<bool> deleteMedia(String galleryId, String mediaId) async {
+  static Future<bool> deleteMedia(String galleryId, String mediaId) {
+    return deleteMediaItems(galleryId, [mediaId]);
+  }
+
+  static Future<bool> deleteMediaItems(
+    String galleryId,
+    Iterable<String> mediaIds,
+  ) async {
+    final ids = mediaIds.where((id) => id.isNotEmpty).toSet();
+    if (ids.isEmpty) return true;
     try {
-      await _firestore
+      final batch = _firestore.batch();
+      final col = _firestore
           .collection(_galleriesCollection)
           .doc(galleryId)
-          .collection('media')
-          .doc(mediaId)
-          .delete();
-
-      // Update gallery stats
-      final galleryRef = _firestore.collection(_galleriesCollection).doc(galleryId);
-      final galleryDoc = await galleryRef.get();
-      
-      if (galleryDoc.exists) {
-        final data = galleryDoc.data() as Map<String, dynamic>;
-        final mediaCount = (data['mediaCount'] ?? 1) - 1;
-        await galleryRef.update({'mediaCount': mediaCount > 0 ? mediaCount : 0});
+          .collection('media');
+      for (final id in ids) {
+        batch.delete(col.doc(id));
       }
-
+      await batch.commit();
+      await _recalculateGalleryStats(galleryId);
       return true;
     } catch (e) {
       print('Error deleting media: $e');

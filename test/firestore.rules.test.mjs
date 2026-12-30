@@ -1539,3 +1539,53 @@ test('member cannot create albums; admin can', async () => {
   await assertSucceeds(adminDb().collection('galleries').add(sampleGallery()));
 });
 
+async function seedAlbumMedia() {
+  await seedGalleries();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    const media = db.collection('galleries').doc('open').collection('media');
+    await media.doc('own').set(sampleMedia({ uploadedByUid: 'member1' }));
+    await media.doc('other').set(sampleMedia({ uploadedByUid: 'member2' }));
+  });
+}
+
+test('member can delete own album media', async () => {
+  await seedAlbumMedia();
+  await assertSucceeds(
+    memberDb().collection('galleries').doc('open').collection('media').doc('own').delete(),
+  );
+});
+
+test('member cannot delete another member album media', async () => {
+  await seedAlbumMedia();
+  await assertFails(
+    memberDb().collection('galleries').doc('open').collection('media').doc('other').delete(),
+  );
+});
+
+test('admin can delete any album media', async () => {
+  await seedAlbumMedia();
+  await assertSucceeds(
+    adminDb().collection('galleries').doc('open').collection('media').doc('other').delete(),
+  );
+});
+
+test('groupAdmin cannot delete another member album media', async () => {
+  await seedAlbumMedia();
+  await assertFails(
+    groupAdminDb().collection('galleries').doc('open').collection('media').doc('other').delete(),
+  );
+});
+
+test('pending member cannot delete own album media', async () => {
+  await seedGalleries();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore()
+      .collection('galleries').doc('open').collection('media').doc('pending-own')
+      .set(sampleMedia({ uploadedByUid: 'pending1' }));
+  });
+  await assertFails(
+    pendingDb().collection('galleries').doc('open').collection('media').doc('pending-own').delete(),
+  );
+});
+

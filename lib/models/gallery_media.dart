@@ -180,4 +180,9 @@ class GalleryMedia {
   bool isLikedBy(String uid) {
     return likedBy.contains(uid);
   }
+
+  bool canDelete({required String uid, required bool isAdmin}) {
+    if (isAdmin) return true;
+    return uid.isNotEmpty && uid == uploadedByUid;
+  }
 }

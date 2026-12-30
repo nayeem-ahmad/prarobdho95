@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../app_navigator.dart';
 import '../models/gallery.dart';
 import '../models/gallery_media.dart';
+import '../services/firebase_service.dart';
 import '../services/gallery_service.dart';
 import '../services/role_service.dart';
 import '../utils/app_links.dart';
@@ -15,6 +18,8 @@ class GalleryDetailScreen extends StatefulWidget {
   final bool? isAdmin;
   final List<GalleryMedia>? media;
   final ValueChanged<String>? onOpenMedia;
+  final String? currentUserUid;
+  final Future<void> Function(List<String> ids)? onDeleteMedia;
 
   const GalleryDetailScreen({
     super.key,
@@ -22,6 +27,8 @@ class GalleryDetailScreen extends StatefulWidget {
     this.isAdmin,
     this.media,
     this.onOpenMedia,
+    this.currentUserUid,
+    this.onDeleteMedia,
   });
 
   @override
@@ -30,8 +37,36 @@ class GalleryDetailScreen extends StatefulWidget {
 
 class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
   bool _isAdmin = false;
+  bool _mediaLoading = true;
+  Object? _mediaError;
+  List<GalleryMedia> _streamMedia = const [];
+  StreamSubscription<List<GalleryMedia>>? _mediaSub;
+  bool _selecting = false;
+  final Set<String> _selected = {};
+  final Set<String> _removedIds = {};
 
   Gallery get gallery => widget.gallery;
+
+  String? get _viewerUid {
+    if (widget.currentUserUid != null) return widget.currentUserUid;
+    try {
+      return FirebaseService.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<GalleryMedia> get _sourceMedia {
+    final source = widget.media ?? _streamMedia;
+    return source.where((item) => !_removedIds.contains(item.id)).toList();
+  }
+
+  bool get _canSelect {
+    final uid = _viewerUid ?? '';
+    return _sourceMedia.any(
+      (item) => item.canDelete(uid: uid, isAdmin: _isAdmin),
+    );
+  }
 
   @override
   void initState() {
@@ -44,6 +79,33 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
         if (mounted) setState(() => _isAdmin = value);
       });
     }
+    if (widget.media != null) {
+      _mediaLoading = false;
+    } else {
+      _mediaSub = GalleryService.streamGalleryMedia(gallery.id).listen(
+        (list) {
+          if (!mounted) return;
+          setState(() {
+            _streamMedia = list;
+            _mediaLoading = false;
+            _mediaError = null;
+          });
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() {
+            _mediaError = error;
+            _mediaLoading = false;
+          });
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _mediaSub?.cancel();
+    super.dispose();
   }
 
   String _formatDate(DateTime date) {
@@ -62,15 +124,38 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
             pinned: true,
             backgroundColor: AppTheme.primaryColor,
             actions: [
-              IconButton(
-                key: const Key('album-share'),
-                tooltip: 'Share',
-                icon: const Icon(Icons.share),
-                onPressed: () => AppLinks.copyOrShare(
-                  context,
-                  AppPaths.album(gallery.id),
+              if (_selecting)
+                TextButton(
+                  key: const Key('album-select-cancel'),
+                  onPressed: _exitSelect,
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                )
+              else ...[
+                if (_canSelect)
+                  IconButton(
+                    key: const Key('album-select'),
+                    tooltip: 'Select',
+                    icon: const Icon(Icons.check_circle_outline),
+                    onPressed: () {
+                      setState(() {
+                        _selecting = true;
+                        _selected.clear();
+                      });
+                    },
+                  ),
+                IconButton(
+                  key: const Key('album-share'),
+                  tooltip: 'Share',
+                  icon: const Icon(Icons.share),
+                  onPressed: () => AppLinks.copyOrShare(
+                    context,
+                    AppPaths.album(gallery.id),
+                  ),
                 ),
-              ),
+              ],
             ],
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
@@ -180,7 +265,7 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
                       Icon(Icons.photo, size: 18, color: AppTheme.primaryColor),
                       const SizedBox(width: 8),
                       Text(
-                        '${gallery.mediaCount} Photos & Videos',
+                        '${_mediaLoading ? gallery.mediaCount : _sourceMedia.length} Photos & Videos',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -194,46 +279,35 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
             ),
           ),
 
-          if (widget.media != null)
-            _mediaContentSliver(context, widget.media!)
+          if (_mediaError != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Error loading media',
+                      style: TextStyle(color: Colors.grey.shade700),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (_mediaLoading)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
           else
-            StreamBuilder<List<GalleryMedia>>(
-              stream: GalleryService.streamGalleryMedia(gallery.id),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            size: 64,
-                            color: Colors.red,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Error loading media',
-                            style: TextStyle(color: Colors.grey.shade700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                if (!snapshot.hasData) {
-                  return const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  );
-                }
-
-                return _mediaContentSliver(context, snapshot.data!);
-              },
-            ),
+            _mediaContentSliver(context, _sourceMedia),
 
           // Bottom padding for FAB
           const SliverToBoxAdapter(
@@ -241,12 +315,31 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
           ),
         ],
       ),
-      floatingActionButton: gallery.canUpload(isAdmin: _isAdmin)
+      floatingActionButton: !_selecting && gallery.canUpload(isAdmin: _isAdmin)
           ? FloatingActionButton.extended(
               onPressed: () => _showUploadDialog(context),
               backgroundColor: AppTheme.primaryColor,
               icon: const Icon(Icons.add_a_photo),
               label: const Text('Add Photos'),
+            )
+          : null,
+      bottomNavigationBar: _selecting
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  key: const Key('album-delete-selected'),
+                  onPressed: _selected.isEmpty
+                      ? null
+                      : () => _confirmDelete(_selected.toList()),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(
+                    _selected.length <= 1
+                        ? 'Delete'
+                        : 'Delete ${_selected.length}',
+                  ),
+                ),
+              ),
             )
           : null,
     );
@@ -308,9 +401,24 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
     List<GalleryMedia> allMedia,
     int index,
   ) {
+    final uid = _viewerUid ?? '';
+    final deletable = media.canDelete(uid: uid, isAdmin: _isAdmin);
+    final selected = _selected.contains(media.id);
+
     return GestureDetector(
       key: Key('album-media-${media.id}'),
       onTap: () {
+        if (_selecting) {
+          if (!deletable) return;
+          setState(() {
+            if (selected) {
+              _selected.remove(media.id);
+            } else {
+              _selected.add(media.id);
+            }
+          });
+          return;
+        }
         if (widget.onOpenMedia != null) {
           widget.onOpenMedia!(media.id);
           return;
@@ -321,6 +429,9 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
             builder: (context) => MediaViewerScreen(
               mediaList: allMedia,
               initialIndex: index,
+              currentUserUid: _viewerUid,
+              isAdmin: _isAdmin,
+              onDelete: (item) => _deleteItems([item.id]),
             ),
           ),
         );
@@ -447,9 +558,83 @@ class _GalleryDetailScreenState extends State<GalleryDetailScreen> {
               ),
             ),
           ),
+          if (_selecting && deletable)
+            Positioned(
+              top: 6,
+              left: 6,
+              child: Container(
+                key: Key('album-media-check-${media.id}'),
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: selected ? AppTheme.primaryColor : Colors.black54,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: selected
+                    ? const Icon(Icons.check, size: 16, color: Colors.white)
+                    : null,
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  void _exitSelect() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  Future<void> _confirmDelete(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final title =
+        ids.length == 1 ? 'Delete this item?' : 'Delete ${ids.length} items?';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _deleteItems(ids);
+  }
+
+  Future<void> _deleteItems(List<String> ids) async {
+    if (ids.isEmpty) return;
+    try {
+      if (widget.onDeleteMedia != null) {
+        await widget.onDeleteMedia!(ids);
+      } else {
+        final ok = await GalleryService.deleteMediaItems(gallery.id, ids);
+        if (!ok) throw Exception('Delete failed');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _removedIds.addAll(ids);
+      _selected.removeAll(ids);
+      _selecting = false;
+    });
   }
 
   void _showUploadDialog(BuildContext context) {

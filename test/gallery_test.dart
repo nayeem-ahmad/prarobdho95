@@ -203,4 +203,52 @@ void main() {
     });
     expect(filled.uploadedByDepartment, 'EEE');
   });
+
+  test('canDelete is true for the uploader', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19),
+    });
+    expect(media.canDelete(uid: 'u1', isAdmin: false), isTrue);
+  });
+
+  test('canDelete is false for another member', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19),
+    });
+    expect(media.canDelete(uid: 'u2', isAdmin: false), isFalse);
+  });
+
+  test('canDelete is false when uid is empty', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19),
+    });
+    expect(media.canDelete(uid: '', isAdmin: false), isFalse);
+  });
+
+  test('canDelete is true for admin on any item', () {
+    final media = GalleryMedia.fromMap('m1', {
+      'galleryId': 'g1',
+      'type': 'image',
+      'url': 'https://example.com/a.jpg',
+      'uploadedByUid': 'u1',
+      'uploadedByName': 'Nayeem',
+      'uploadedAt': DateTime(2024, 12, 19),
+    });
+    expect(media.canDelete(uid: 'admin1', isAdmin: true), isTrue);
+  });
 }

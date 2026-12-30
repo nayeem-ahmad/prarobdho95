@@ -418,7 +418,9 @@ service cloud.firestore {
         allow update: if isApproved() &&
                         (request.auth.uid == resource.data.uploadedByUid || isAdmin());
 
-        allow delete: if isAdmin();
+        allow delete: if isAdmin() || (
+          isApproved() && request.auth.uid == resource.data.uploadedByUid
+        );
       }
     }
     
